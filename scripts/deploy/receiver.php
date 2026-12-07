@@ -1,8 +1,8 @@
 <?php
 
 /*
- * One-shot deploy receiver (PHP 8.2+). CI uploads the build zip to the FTP login
- * folder and this file to the API's public folder under a random name with a
+ * One-shot deploy receiver (PHP 8.3+). CI uploads the build zip to the FTP login
+ * folder and this file to the app's public folder under a random name with a
  * random token, calls it once over HTTPS, and it deletes itself and the zip
  * whatever the outcome.
  *
@@ -152,6 +152,36 @@ function restoreCpanelHandler(string $htaccess, string $block): void
     }
 }
 
+/** True when the folder contains at least one real file (placeholder files such as .gitkeep don't count). */
+function hasFiles(string $dir): bool
+{
+    if (!is_dir($dir)) {
+        return false;
+    }
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS)) as $file) {
+        if ($file->isFile() && !in_array($file->getFilename(), ['.gitkeep', '.gitignore', '.htaccess'], true)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+function copyTree(string $from, string $to): void
+{
+    is_dir($to) || mkdir($to, 0775, true);
+    foreach (scandir($from) as $name) {
+        if ($name === '.' || $name === '..') {
+            continue;
+        }
+        $src = "{$from}/{$name}";
+        if (is_link($src)) {
+            continue;
+        }
+        is_dir($src) ? copyTree($src, "{$to}/{$name}") : copy($src, "{$to}/{$name}");
+    }
+}
+
 function extractZip(string $zip, string $to): void
 {
     mkdir($to, 0755, true);
@@ -297,87 +327,114 @@ $dirRel = relativePath((string) ($_POST['dir'] ?? ''), 'dir');
 $dir = "{$base}/{$dirRel}";
 $zip = "{$base}/{$zipName}";
 
-if ($target === 'api') {
-    $missing = array_values(array_filter(
-        ['pdo_mysql', 'mbstring', 'openssl', 'tokenizer', 'xml', 'dom', 'ctype', 'fileinfo', 'curl', 'gd'],
-        static fn (string $ext): bool => !extension_loaded($ext)
-    ));
-    if (version_compare(PHP_VERSION, '8.2.0', '<') || $missing !== []) {
-        fail('PHP '.PHP_VERSION.' on the API domain. Enable these extensions in cPanel > Select PHP Version: '
-            .($missing ? implode(', ', $missing) : '(none missing, but PHP 8.2+ is required)').'. Nothing was changed.');
-    }
+$target === 'app' || fail('unknown target');
+
+$missing = array_values(array_filter(
+    ['pdo_mysql', 'mbstring', 'openssl', 'tokenizer', 'xml', 'dom', 'ctype', 'fileinfo', 'curl', 'gd'],
+    static fn (string $ext): bool => !extension_loaded($ext)
+));
+if (version_compare(PHP_VERSION, '8.3.0', '<') || $missing !== []) {
+    fail('PHP '.PHP_VERSION.' on the site domain. Enable these extensions in cPanel > Select PHP Version: '
+        .($missing ? implode(', ', $missing) : '(none missing, but PHP 8.3+ is required)').'. Nothing was changed.');
 }
 
 $staging = "{$base}/.deploy-staging-".bin2hex(random_bytes(6));
 echo 'Extracting '.basename($zip).' ('.round(filesize($zip) / 1048576, 1)." MB)\n";
 extractZip($zip, $staging);
 
-// Never delete the other apps' folders when one app lives inside another's (e.g. inside public_html).
+// Never delete folders that live inside the site folder but belong to something else
+// (e.g. the old api. and dashboard. subdomain folders inside public_html).
 $keep = [...ALWAYS_KEEP, basename($self), basename($zip), basename($staging)];
+$legacyDirs = [];
 foreach (explode(',', (string) ($_POST['protect'] ?? '')) as $other) {
     $other = trim($other, '/');
-    if ($other !== '' && str_starts_with($other, "{$dirRel}/")) {
+    if ($other === '') {
+        continue;
+    }
+    $legacyDirs[] = "{$base}/{$other}";
+    if (str_starts_with($other, "{$dirRel}/")) {
         $keep[] = explode('/', substr($other, strlen($dirRel) + 1))[0];
     }
 }
 
 echo "Replacing the old files in {$dirRel}/\n";
-switch ($target) {
-    case 'api':
-        $handler = cpanelHandler("{$dir}/public/.htaccess") ?: cpanelHandler("{$dir}/.htaccess");
-        clearDir($dir, [...$keep, 'storage', 'public']);
-        clearDir("{$dir}/public", [...$keep, 'uploads', 'storage']);
-        moveInto($staging, $dir);
-        restoreCpanelHandler("{$dir}/public/.htaccess", $handler);
-        // Always written: when the API subdomain's document root is the app folder instead of public/,
-        // this routes every request into public/ so the source, logs and .env are never served.
-        // The receiver can't detect that case because this same rule makes it look like it runs from public/.
-        file_put_contents("{$dir}/.htaccess", "Options -Indexes\nRewriteEngine On\nRewriteRule ^(.*)$ public/$1 [L]\n");
-        restoreCpanelHandler("{$dir}/.htaccess", $handler);
+$handler = cpanelHandler("{$dir}/public/.htaccess") ?: cpanelHandler("{$dir}/.htaccess");
+clearDir($dir, [...$keep, 'storage', 'public']);
+clearDir("{$dir}/public", [...$keep, 'uploads', 'storage']);
+moveInto($staging, $dir);
+restoreCpanelHandler("{$dir}/public/.htaccess", $handler);
 
-        foreach (['storage/app/public', 'storage/app/private', 'storage/framework/cache/data', 'storage/framework/sessions',
-            'storage/framework/views', 'storage/logs', 'bootstrap/cache', 'public/uploads'] as $path) {
-            is_dir("{$dir}/{$path}") || mkdir("{$dir}/{$path}", 0775, true);
+// Always written: the domain's document root is the app folder, so this sends every request into public/
+// (the source, logs and .env are never served) and forces HTTPS on the apex domain.
+// The receiver can't detect which folder is the document root because this same rule makes it look like public/.
+file_put_contents("{$dir}/.htaccess", <<<'HTACCESS'
+Options -Indexes
+ServerSignature Off
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Always HTTPS (the session cookie is Secure-only in production).
+    RewriteCond %{HTTPS} !=on
+    RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+    # www -> apex.
+    RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
+    RewriteRule ^ https://%1%{REQUEST_URI} [L,R=301]
+
+    # Everything else is served from public/.
+    RewriteCond %{REQUEST_URI} !^/public/
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
+
+HTACCESS);
+restoreCpanelHandler("{$dir}/.htaccess", $handler);
+
+foreach (['storage/app/public', 'storage/app/private', 'storage/framework/cache/data', 'storage/framework/sessions',
+    'storage/framework/views', 'storage/logs', 'bootstrap/cache', 'public/uploads'] as $path) {
+    is_dir("{$dir}/{$path}") || mkdir("{$dir}/{$path}", 0775, true);
+}
+@chmod("{$dir}/.env", 0600);
+
+// First deploy only: the old API folder owned the uploads, so copy them over instead of losing every image.
+// Nothing is copied once the new folders contain files, and the old folders are left untouched.
+foreach ($legacyDirs as $legacy) {
+    foreach (['storage/app/public', 'public/uploads'] as $path) {
+        if (is_dir("{$legacy}/{$path}") && realpath("{$legacy}/{$path}") !== realpath("{$dir}/{$path}") && !hasFiles("{$dir}/{$path}")) {
+            echo "Copying {$path} from the old folder ".basename($legacy)."\n";
+            copyTree("{$legacy}/{$path}", "{$dir}/{$path}");
         }
-        @chmod("{$dir}/.env", 0600);
+    }
+}
 
-        require "{$dir}/vendor/autoload.php";
-        $app = require "{$dir}/bootstrap/app.php";
-        $kernel = $app->make(Illuminate\Contracts\Console\Kernel::class);
+require "{$dir}/vendor/autoload.php";
+$app = require "{$dir}/bootstrap/app.php";
+$kernel = $app->make(Illuminate\Contracts\Console\Kernel::class);
 
-        $commands = [['migrate', ['--force' => true]], ['db:seed', ['--force' => true]]];
-        if (is_link("{$dir}/public/storage") && !file_exists("{$dir}/public/storage")) {
-            unlink("{$dir}/public/storage");
-        }
-        if (!file_exists("{$dir}/public/storage")) {
-            $commands[] = ['storage:link', []];
-        }
-        $commands[] = ['optimize', []];
+$commands = [['migrate', ['--force' => true]], ['db:seed', ['--force' => true]]];
+// public/storage must be a symlink to storage/app/public: drop a broken link or an empty placeholder folder.
+if (is_link("{$dir}/public/storage") && !file_exists("{$dir}/public/storage")) {
+    unlink("{$dir}/public/storage");
+} elseif (is_dir("{$dir}/public/storage") && !is_link("{$dir}/public/storage") && !hasFiles("{$dir}/public/storage")) {
+    removePath("{$dir}/public/storage");
+}
+if (!file_exists("{$dir}/public/storage")) {
+    $commands[] = ['storage:link', []];
+}
+$commands[] = ['optimize', []];
 
-        foreach ($commands as [$command, $args]) {
-            echo "> php artisan {$command}\n";
-            try {
-                $code = $kernel->call($command, $args);
-            } catch (Throwable $e) {
-                fail("{$command}: ".$e::class.': '.$e->getMessage());
-            }
-            echo $kernel->output();
-            if ($code !== 0 && $command !== 'storage:link') {
-                fail("{$command} exited with {$code}");
-            }
-        }
-        break;
-
-    case 'storefront':
-    case 'dashboard':
-        $handler = cpanelHandler("{$dir}/.htaccess");
-        clearDir($dir, $keep);
-        moveInto($staging, $dir);
-        restoreCpanelHandler("{$dir}/.htaccess", $handler);
-        break;
-
-    default:
-        fail('unknown target');
+foreach ($commands as [$command, $args]) {
+    echo "> php artisan {$command}\n";
+    try {
+        $code = $kernel->call($command, $args);
+    } catch (Throwable $e) {
+        fail("{$command}: ".$e::class.': '.$e->getMessage());
+    }
+    echo $kernel->output();
+    if ($code !== 0 && $command !== 'storage:link') {
+        fail("{$command} exited with {$code}");
+    }
 }
 
 echo "OK: {$target} deployed\n";

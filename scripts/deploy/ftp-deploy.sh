@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
-# Usage: ftp-deploy.sh <api|storefront|dashboard> <local zip> <remote dir>
-# Uploads the zip to the FTP login folder, then calls receiver.php on the API domain,
-# which extracts it, replaces the old files in <remote dir> and deletes the zip.
-# Env: FTP_HOST, FTP_USERNAME, FTP_PASSWORD, FTP_API_DIR, FTP_STOREFRONT_DIR, FTP_DASHBOARD_DIR, API_URL
+# Usage: ftp-deploy.sh <local zip> <remote dir>
+# Uploads the zip to the FTP login folder, then calls receiver.php on the site domain,
+# which extracts it, replaces the old files in <remote dir>, runs the Laravel deploy
+# commands (migrate, seed, storage:link, optimize) and deletes the zip.
+# Env: FTP_HOST, FTP_USERNAME, FTP_PASSWORD, SITE_URL
+# Optional: FTP_KEEP_DIRS (comma list of folders, relative to the FTP login folder, that must survive
+#           the deploy and whose uploads are copied over on the first deploy, e.g. the old api. folder)
 set -euo pipefail
 
 trim() { local v=$1; v=${v//$'\r'/}; v=${v//$'\n'/}; v=${v#"${v%%[![:space:]]*}"}; printf '%s' "${v%"${v##*[![:space:]]}"}"; }
@@ -11,9 +14,10 @@ FTP_USERNAME=$(trim "$FTP_USERNAME")
 # lftp --env-password only reads LFTP_PASSWORD.
 export LFTP_PASSWORD=$(trim "${FTP_PASSWORD:-${LFTP_PASSWORD:-}}")
 
-target=$1
-zip=$2
-dir=${3%/}
+target=app
+zip=$1
+dir=${2%/}
+SITE_URL=${SITE_URL%/}
 
 id=$(openssl rand -hex 16)
 token=$(openssl rand -hex 32)
@@ -32,9 +36,9 @@ ftp() {
     bye"
 }
 
-# Folders that may be the API subdomain's document root, relative to the FTP login folder.
-# The last two cover an FTP account whose login folder is the API folder itself.
-candidates=("$FTP_API_DIR/public" "$FTP_API_DIR" "public_html/$FTP_API_DIR/public" "public_html/$FTP_API_DIR" public .)
+# Folders that may be the site's document root, relative to the FTP login folder.
+# The last two cover an FTP account whose login folder is the site folder itself.
+candidates=("$dir/public" "$dir" "public_html/$dir/public" "public_html/$dir" public .)
 receiver_path=""
 
 cleanup() {
@@ -63,8 +67,8 @@ for candidate in "${candidates[@]}"; do
     --data-urlencode "target=$target" \
     --data-urlencode "dir=$dir" \
     --data-urlencode "zip=$remote_zip" \
-    --data-urlencode "protect=${FTP_API_DIR:-},${FTP_STOREFRONT_DIR:-},${FTP_DASHBOARD_DIR:-}" \
-    "$API_URL/$receiver" 2>&1) || status=$?
+    --data-urlencode "protect=${FTP_KEEP_DIRS:-}" \
+    "$SITE_URL/$receiver" 2>&1) || status=$?
   if [ "$status" -eq 0 ] && grep -q '^HTTP 404$' <<<"$body"; then
     ftp "rm -f '$receiver_path';" >/dev/null 2>&1 || true
     receiver_path=""
@@ -75,16 +79,14 @@ for candidate in "${candidates[@]}"; do
     echo "::error title=Server step failed ($target)::$(echo "$body" | tail -n 4 | tr '\n' ' ' | cut -c1-500)"
     false
   fi
-  if [ "$target" = api ]; then
-    health=$(curl -sS --max-time 30 -w '\nHTTP %{http_code}' "$API_URL/api-health" 2>&1) || true
-    echo "$health"
-    if ! grep -q '^HTTP 200$' <<<"$health"; then
-      echo "::error title=API health check failed::$(tr '\n' ' ' <<<"$health" | cut -c1-500)"
-      exit 1
-    fi
+  health=$(curl -sS --max-time 30 -w '\nHTTP %{http_code}' "$SITE_URL/api-health" 2>&1) || true
+  echo "$health"
+  if ! grep -q '^HTTP 200$' <<<"$health"; then
+    echo "::error title=Health check failed::$(tr '\n' ' ' <<<"$health" | cut -c1-500)"
+    exit 1
   fi
   exit 0
 done
 
-echo "::error title=API document root not found::$API_URL did not serve a file uploaded to any of: ${candidates[*]} (relative to the FTP login folder). FTP login folder contains: $listing"
+echo "::error title=Site document root not found::$SITE_URL did not serve a file uploaded to any of: ${candidates[*]} (relative to the FTP login folder). FTP login folder contains: $listing"
 false

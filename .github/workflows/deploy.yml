@@ -10,61 +10,74 @@ concurrency:
     cancel-in-progress: false
 
 env:
-    FTP_HOST: ${{ secrets.FTP_HOST }}
-    FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
-    FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
-    FTP_API_DIR: ${{ vars.FTP_API_DIR || 'api.mangrove-collection.com' }}
-    FTP_STOREFRONT_DIR: ${{ vars.FTP_STOREFRONT_DIR || 'public_html' }}
-    FTP_DASHBOARD_DIR: ${{ vars.FTP_DASHBOARD_DIR || 'dashboard.mangrove-collection.com' }}
-    API_URL: ${{ vars.API_URL || 'https://api.mangrove-collection.com' }}
+    PHP_VERSION: "8.5"
+    NODE_VERSION: "22"
 
 jobs:
     test:
+        name: Test
         runs-on: ubuntu-latest
-        defaults:
-            run:
-                working-directory: backend-api
-        services:
-            mysql:
-                image: mysql:8.0
-                env:
-                    MYSQL_ROOT_PASSWORD: root
-                    MYSQL_DATABASE: testing
-                ports: ["3306:3306"]
-                options: --health-cmd="mysqladmin ping -proot" --health-interval=5s --health-timeout=5s --health-retries=20
-        env:
-            DB_CONNECTION: mysql
-            DB_HOST: 127.0.0.1
-            DB_PORT: 3306
-            DB_DATABASE: testing
-            DB_USERNAME: root
-            DB_PASSWORD: root
         steps:
             - uses: actions/checkout@v5
             - uses: shivammathur/setup-php@v2
               with:
-                  php-version: "8.2"
-                  extensions: pdo_mysql, mbstring, gd, fileinfo, zip
+                  php-version: ${{ env.PHP_VERSION }}
+                  extensions: mbstring, gd, fileinfo, zip, pdo_sqlite, intl
                   coverage: none
+            - uses: pnpm/action-setup@v4
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: ${{ env.NODE_VERSION }}
+                  cache: pnpm
             - run: composer install --no-interaction --prefer-dist
+            - run: pnpm install --frozen-lockfile
+            - run: pnpm lint
+            # Also type-checks the dashboard. The Vite manifest is needed to render the storefront layout in tests.
+            - run: pnpm build
             - run: cp .env.example .env && php artisan key:generate
-            - run: php artisan test
+            - run: php artisan test --compact
 
-    api:
+    deploy:
+        name: Deploy to production
         needs: test
         runs-on: ubuntu-latest
+        env:
+            FTP_HOST: ${{ secrets.FTP_HOST }}
+            FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+            FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+            # Folder of the site on the server, relative to the FTP login folder (the domain's document root).
+            FTP_APP_DIR: ${{ vars.FTP_APP_DIR || 'public_html' }}
+            # Old subdomain folders that must not be deleted. Uploads inside them are copied on the first deploy.
+            FTP_KEEP_DIRS: ${{ vars.FTP_KEEP_DIRS || 'public_html/api.mangrove-collection.com,public_html/dashboard.mangrove-collection.com,api.mangrove-collection.com,dashboard.mangrove-collection.com' }}
+            SITE_URL: ${{ vars.SITE_URL || 'https://mangrove-collection.com' }}
         steps:
             - uses: actions/checkout@v5
             - uses: shivammathur/setup-php@v2
               with:
-                  php-version: "8.2"
-                  extensions: mbstring, gd, fileinfo, zip
+                  php-version: ${{ env.PHP_VERSION }}
+                  extensions: mbstring, gd, fileinfo, zip, intl
                   coverage: none
+            - uses: pnpm/action-setup@v4
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: ${{ env.NODE_VERSION }}
+                  cache: pnpm
             - run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
-            - name: Build
-              working-directory: backend-api
+
+            - name: Install production dependencies
+              run: |
+                  set -o pipefail
+                  composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist 2>&1 | tee /tmp/composer.log \
+                    || { echo "::error title=composer install failed::$(tail -n 5 /tmp/composer.log | tr '\n' ' ')"; exit 1; }
+                  pnpm install --frozen-lockfile
+
+            # Builds public/build (storefront + dashboard assets). The URLs are same-origin, so nothing is baked in.
+            - name: Build frontend assets
+              run: pnpm build
+
+            - name: Create the production .env
               env:
-                  API_ENV: ${{ secrets.API_ENV }}
+                  APP_ENV_FILE: ${{ secrets.APP_ENV_FILE || secrets.API_ENV }}
                   APP_ENV: ${{ secrets.APP_ENV }}
                   APP_KEY: ${{ secrets.APP_KEY }}
                   DB_HOST: ${{ secrets.DB_HOST }}
@@ -72,88 +85,61 @@ jobs:
                   DB_DATABASE: ${{ secrets.DB_DATABASE }}
                   DB_USERNAME: ${{ secrets.DB_USERNAME }}
                   DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
-                  SANCTUM_STATEFUL_DOMAINS: ${{ secrets.SANCTUM_STATEFUL_DOMAINS || secrets.STATEFUL_DOMAINS }}
-                  CORS_ALLOWED_ORIGINS: ${{ secrets.CORS_ALLOWED_ORIGINS }}
                   SESSION_DOMAIN: ${{ secrets.SESSION_DOMAIN }}
                   SESSION_SECURE_COOKIE: ${{ secrets.SESSION_SECURE_COOKIE }}
                   ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
                   ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
               run: |
-                  set -o pipefail
-                  composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist 2>&1 | tee /tmp/composer.log \
-                    || { echo "::error title=composer install failed::$(tail -n 5 /tmp/composer.log | tr '\n' ' ')"; exit 1; }
-                  if [ -n "$API_ENV" ]; then
-                    printf '%s\n' "$API_ENV" > .env
+                  set_env() {
+                    local key=$1 value=$2 line
+                    # Single quotes stop dotenv from expanding $ in passwords; fall back to escaped double quotes.
+                    if [[ $value == *"'"* ]]; then
+                      value=${value//\\/\\\\}; value=${value//\"/\\\"}; value=${value//\$/\\\$}
+                      line="$key=\"$value\""
+                    else
+                      line="$key='$value'"
+                    fi
+                    grep -v "^$key=" .env > .env.tmp || true
+                    mv .env.tmp .env
+                    printf '%s\n' "$line" >> .env
+                  }
+
+                  if [ -n "$APP_ENV_FILE" ]; then
+                    printf '%s\n' "$APP_ENV_FILE" > .env
                   else
                     # Start from the production defaults in .env.example and override with each secret that is set.
                     cp .env.example .env
                     for key in APP_ENV APP_KEY DB_HOST DB_PORT DB_DATABASE DB_USERNAME DB_PASSWORD \
-                               SANCTUM_STATEFUL_DOMAINS CORS_ALLOWED_ORIGINS SESSION_DOMAIN SESSION_SECURE_COOKIE \
-                               ADMIN_EMAIL ADMIN_PASSWORD; do
+                               SESSION_DOMAIN SESSION_SECURE_COOKIE ADMIN_EMAIL ADMIN_PASSWORD; do
                       value=${!key}
                       [ -n "$value" ] || continue
-                      # Single quotes stop dotenv from expanding $ in passwords; fall back to escaped double quotes.
-                      if [[ $value == *"'"* ]]; then
-                        value=${value//\\/\\\\}; value=${value//\"/\\\"}; value=${value//\$/\\\$}
-                        line="$key=\"$value\""
-                      else
-                        line="$key='$value'"
-                      fi
-                      grep -v "^$key=" .env > .env.tmp || true
-                      mv .env.tmp .env
-                      printf '%s\n' "$line" >> .env
+                      set_env "$key" "$value"
                     done
                   fi
+
+                  # One site, one origin: the storefront, dashboard and API all use APP_URL.
+                  set_env APP_URL "$SITE_URL"
+                  set_env APP_DEBUG false
+                  grep -Eq '^APP_ENV=' .env || set_env APP_ENV production
+
                   for key in APP_KEY DB_DATABASE DB_USERNAME DB_PASSWORD; do
                     grep -Eq "^$key=.+" .env || { echo "::error title=Missing secret::$key is empty: add it as a GitHub repository secret"; exit 1; }
                   done
-                  zip -qr ../api.zip . \
-                    -x 'tests/*' 'node_modules/*' '.git*' '.agents/*' '.claude/*' '.windsurf/*' '.cursor/*' \
-                       'storage/logs/*' 'storage/framework/*/*' \
-                       'public/uploads/*' 'public/storage' 'phpunit.xml' '.env.example'
-            - run: bash scripts/deploy/ftp-deploy.sh api api.zip "$FTP_API_DIR"
 
-    storefront:
-        needs: api
-        runs-on: ubuntu-latest
-        steps:
-            - uses: actions/checkout@v5
-            - uses: pnpm/action-setup@v4
-            - uses: actions/setup-node@v4
-              with:
-                  node-version: 22
-                  cache: pnpm
-            - run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
-            - run: pnpm install --frozen-lockfile
-            # Static export: plain HTML/CSS/JS in frontend/out/, served by Apache from public_html.
-            # Blog pages are rendered from the live API here, so new posts appear after the next deploy.
-            - name: Build
-              env:
-                  NEXT_PUBLIC_API_URL: ${{ env.API_URL }}/v1
-                  NEXT_PUBLIC_SITE_URL: ${{ vars.SITE_URL || 'https://mangrove-collection.com' }}
-                  NEXT_PUBLIC_DASHBOARD_URL: ${{ vars.DASHBOARD_URL || 'https://dashboard.mangrove-collection.com' }}
+            - name: Package the app
               run: |
-                  pnpm --filter frontend build
-                  (cd frontend/out && zip -qr ../../storefront.zip .)
-            - run: bash scripts/deploy/ftp-deploy.sh storefront storefront.zip "$FTP_STOREFRONT_DIR"
+                  # Source files that are only needed to build or test are left out. Uploaded files stay on the server.
+                  zip -qr /tmp/app.zip . \
+                    -x '.git/*' '.github/*' '.agents/*' '.claude/*' '.windsurf/*' '.cursor/*' '.vscode/*' '.ai/*' \
+                       'node_modules/*' 'tests/*' 'scripts/*' 'resources/js/*' 'resources/css/*' \
+                       'storage/logs/*' 'storage/framework/*/*' 'storage/app/*' \
+                       'public/uploads/*' 'public/storage' 'public/storage/*' 'public/hot' \
+                       'phpunit.xml' '.env.example' 'docker-compose*.yml' 'Dockerfile' 'README.md' 'DEPLOYMENT.md' 'AGENTS.md' 'CLAUDE.md' 'screenshot.png' \
+                       'package.json' 'pnpm-lock.yaml' 'pnpm-workspace.yaml' 'vite.config.ts' 'tsconfig*.json' \
+                       'eslint.config.*' 'components.json' 'boost.json' 'skills-lock.json'
+                  # Keeps the rules that stop uploaded files from being executed.
+                  zip -q /tmp/app.zip public/uploads/.htaccess storage/app/public/.htaccess
+                  ls -lh /tmp/app.zip
 
-    dashboard:
-        needs: api
-        runs-on: ubuntu-latest
-        steps:
-            - uses: actions/checkout@v5
-            - uses: pnpm/action-setup@v4
-            - uses: actions/setup-node@v4
-              with:
-                  node-version: 22
-                  cache: pnpm
-            - run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
-            - run: pnpm install --frozen-lockfile
-            - name: Build
-              env:
-                  VITE_API_URL: ${{ env.API_URL }}/v1
-                  VITE_STOREFRONT_URL: ${{ vars.SITE_URL || 'https://mangrove-collection.com' }}
-              run: |
-                  pnpm --filter dashboard build
-                  (cd dashboard/dist && zip -qr ../../dashboard.zip .)
-            - run: bash scripts/deploy/ftp-deploy.sh dashboard dashboard.zip "$FTP_DASHBOARD_DIR"
+            - name: Upload and activate
+              run: bash scripts/deploy/ftp-deploy.sh /tmp/app.zip "$FTP_APP_DIR"

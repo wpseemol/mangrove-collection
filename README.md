@@ -20,7 +20,7 @@ Live site: [mangrove-collection.com](https://mangrove-collection.com)
 - Cart, checkout, cash on delivery and mobile banking payments (with payment proof upload)
 - Customer accounts: sign in with email or Google, saved addresses, order history
 - Order tracking without signing in
-- Blog with categories, likes and comments, rendered at build time for SEO
+- Blog with categories, likes and comments, rendered on the server for SEO
 - About and contact pages, newsletter signup, WhatsApp and Messenger buttons
 - English and Bangla fonts (Roboto and Hind Siliguri)
 
@@ -35,63 +35,65 @@ Live site: [mangrove-collection.com](https://mangrove-collection.com)
 
 **API**
 
-- REST API under `/v1` (storefront, account, admin and auth routes)
+- REST API under `/api/v1` (account, admin and auth routes) used by the dashboard
 - Secure cookie sessions (HttpOnly, CSRF protected) shared by the storefront and the dashboard
 - Rate limiting and security headers on every route
 
 ## Tech stack
 
-| Part       | Folder         | Built with                                                                    |
-| ---------- | -------------- | ----------------------------------------------------------------------------- |
-| Storefront | `frontend/`    | Next.js 16 (static export), React 19, Tailwind CSS 4, TanStack Query, Zustand |
-| Dashboard  | `dashboard/`   | Vite, React 19, React Router, Tailwind CSS 4, TanStack Query, Recharts        |
-| API        | `backend-api/` | Laravel 12, PHP 8.2+, Laravel Sanctum, MySQL 8                                |
+One Laravel application serves everything from a single domain.
 
-The project is a pnpm workspace. Deployment runs from GitHub Actions to cPanel hosting over FTP
+| Part       | Where                     | Built with                                                        |
+| ---------- | ------------------------- | ----------------------------------------------------------------- |
+| Storefront | `/`                       | Laravel 13, Livewire 4 (`wire:navigate`), Alpine.js, Tailwind CSS |
+| Dashboard  | `/dashboard`              | React 19, React Router, Redux Toolkit, TanStack Query, Recharts   |
+| API        | `/api/v1`                 | Laravel Sanctum (cookie sessions), MySQL 8                        |
+
+PHP 8.3+ (production runs 8.5). Deployment runs from GitHub Actions to cPanel hosting over FTP
 (see [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)).
 
 ## Project structure
 
 ```text
 mangrove-collection/
-├── frontend/        # Customer storefront (Next.js) -> https://mangrove-collection.com
-├── dashboard/       # Admin dashboard (Vite + React) -> https://dashboard.mangrove-collection.com
-├── backend-api/     # Laravel REST API              -> https://api.mangrove-collection.com
-├── .github/         # CI: test the API, build and deploy all three apps
-├── DEPLOYMENT.md    # Full production setup guide (cPanel / Apache)
-└── package.json     # Workspace scripts
+├── app/                 # Laravel code: Livewire pages, API controllers, services
+├── resources/views/     # Blade layouts and Livewire views (storefront)
+├── resources/js/        # Alpine (storefront) and React (dashboard) sources
+├── routes/              # web.php (storefront), api.php (/api/v1)
+├── database/            # Migrations, seeders, demo images
+├── tests/               # PHPUnit feature and unit tests
+├── scripts/deploy/      # FTP deploy script and the one-shot server receiver
+├── .github/workflows/   # CI: test, build and deploy
+└── DEPLOYMENT.md        # Production setup guide (cPanel / Apache)
 ```
 
 ## Getting started (local development)
 
-Requirements: **Node.js 22+**, **pnpm 10**, **PHP 8.2+**, **Composer** and **MySQL 8**.
+Requirements: **PHP 8.3+**, **Composer**, **Node.js 22+**, **pnpm 10** and **MySQL 8** (or SQLite).
 
 1. Install dependencies
 
     ```bash
+    composer install
     pnpm install
-    cd backend-api && composer install && cd ..
     ```
 
-2. Configure the API
+2. Configure the app
 
     ```bash
-    cd backend-api
     cp .env.example .env
     php artisan key:generate
     ```
 
-    Edit `backend-api/.env` for local use:
+    Edit `.env` for local use:
 
     ```dotenv
-    APP_URL=http://localhost:8080
+    APP_URL=http://localhost:8000
     DB_DATABASE=mangrove_db
     DB_USERNAME=root
     DB_PASSWORD=
     SESSION_DOMAIN=null
     SESSION_SECURE_COOKIE=false
-    SANCTUM_STATEFUL_DOMAINS=localhost:3000,localhost:5173
-    CORS_ALLOWED_ORIGINS=http://localhost:3000,http://localhost:5173
     ```
 
 3. Create the tables and seed data
@@ -102,58 +104,62 @@ Requirements: **Node.js 22+**, **pnpm 10**, **PHP 8.2+**, **Composer** and **MyS
     php artisan db:seed --class=CatalogSeeder       # optional demo products
     php artisan db:seed --class=BlogSeeder          # optional demo blog posts
     php artisan storage:link
-    cd ..
     ```
 
-4. Run everything
+4. Run everything (two terminals)
 
     ```bash
+    php artisan serve --port=8000
     pnpm dev
     ```
 
-    | App        | URL                   |
-    | ---------- | --------------------- |
-    | Storefront | http://localhost:3000 |
-    | Dashboard  | http://localhost:5173 |
-    | API        | http://localhost:8080 |
+    | Page       | URL                              |
+    | ---------- | -------------------------------- |
+    | Storefront | http://localhost:8000            |
+    | Dashboard  | http://localhost:8000/dashboard  |
+    | API        | http://localhost:8000/api/v1     |
 
 > Use `localhost` everywhere, not `127.0.0.1`. Cookies are per host, so mixing the two looks like being
 > signed out.
 
 ### Useful scripts
 
-| Command                              | What it does                                     |
-| ------------------------------------ | ------------------------------------------------ |
-| `pnpm dev`                           | Runs the API, storefront and dashboard together  |
-| `pnpm dev:frontend`                  | Storefront only                                  |
-| `pnpm dev:dashboard`                 | Dashboard only                                   |
-| `pnpm api`                           | Laravel API only (port 8080)                     |
-| `pnpm build`                         | Production build of the storefront and dashboard |
-| `pnpm lint`                          | Lint the storefront and dashboard                |
-| `cd backend-api && php artisan test` | API test suite                                   |
+| Command                  | What it does                                        |
+| ------------------------ | --------------------------------------------------- |
+| `php artisan serve`      | Laravel (storefront, dashboard shell and API)       |
+| `pnpm dev`               | Vite dev server with hot reload                     |
+| `pnpm build`             | Type-check and build the production assets          |
+| `pnpm lint`              | Lint the dashboard code                             |
+| `php artisan test`       | PHP test suite                                      |
+| `vendor/bin/pint`        | Format PHP code                                     |
 
 ## Deployment
 
-Every push to `main` runs the API tests and then deploys the API, storefront and dashboard to cPanel
-via FTP. The workflow needs these GitHub repository secrets: `FTP_HOST`, `FTP_USERNAME`, `FTP_PASSWORD`,
-`APP_KEY`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` (plus optional session, CORS and admin values).
+Every push to `main` runs lint, the production build and the PHP tests. If they pass, the workflow
+builds the app (production `vendor/` and `public/build`), uploads it to cPanel over FTP and a one-shot
+receiver swaps the files, then runs `migrate`, `db:seed`, `storage:link` and `optimize`. The deploy is
+checked against `/api-health`.
 
-The full step-by-step server setup, environment variables, security notes and troubleshooting are in
-**[DEPLOYMENT.md](DEPLOYMENT.md)**.
+Required GitHub repository secrets: `FTP_HOST`, `FTP_USERNAME`, `FTP_PASSWORD`, `APP_KEY`, `DB_DATABASE`,
+`DB_USERNAME`, `DB_PASSWORD` (plus optional `DB_HOST`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`). Optional
+repository variables: `SITE_URL`, `FTP_APP_DIR`, `FTP_KEEP_DIRS`.
+
+The full step-by-step server setup, moving from the old three-app layout, security notes and
+troubleshooting are in **[DEPLOYMENT.md](DEPLOYMENT.md)**.
 
 ---
 
 ## Backing up the website data
 
-The code is safe on GitHub, and the storefront and dashboard can always be rebuilt from it. What is
+The code is safe on GitHub and can always be rebuilt and redeployed from it. What is
 **not** in Git, and must be backed up, is the live data on the server:
 
 | What                 | Where (on the server)                | Why it matters                                                                                             |
 | -------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
 | **MySQL database**   | the database named in `DB_DATABASE`  | Products, orders, customers, payments, blog posts, reviews, settings (including SMTP, SMS and Google keys) |
-| **Uploaded images**  | `~/mangrove-api/public/uploads/`     | Category images, review photos                                                                             |
-| **Media library**    | `~/mangrove-api/storage/app/public/` | Product photos, avatars, blog images and videos                                                            |
-| **Environment file** | `~/mangrove-api/.env`                | Database password and `APP_KEY`                                                                            |
+| **Uploaded images**  | `~/public_html/public/uploads/`     | Category images, review photos                                                                             |
+| **Media library**    | `~/public_html/storage/app/public/` | Product photos, avatars, blog images and videos                                                            |
+| **Environment file** | `~/public_html/.env`                | Database password and `APP_KEY`                                                                            |
 
 > **Keep `APP_KEY` safe.** Secret settings in the database (SMTP, SMS, Google sign-in) are encrypted
 > with `APP_KEY`. A database backup restored with a different key cannot read those secrets, and all
@@ -164,7 +170,7 @@ The code is safe on GitHub, and the storefront and dashboard can always be rebui
 1. Log in to cPanel and open **Files > Backup** (or **Backup Wizard**).
 2. Under **Download a MySQL Database Backup**, click the Mangrove database. A `.sql.gz` file downloads.
 3. Under **Download a Home Directory Backup**, download the full home folder. This includes
-   `mangrove-api/` with `.env`, `public/uploads/` and `storage/app/public/`.
+   `public_html/` with `.env`, `public/uploads/` and `storage/app/public/`.
 4. Copy both files to a safe place outside the server (external drive, Google Drive, OneDrive).
 
 Alternatively, export only the database from **phpMyAdmin**: select the database, open **Export**,
@@ -183,9 +189,9 @@ mysqldump --single-transaction --routines --no-tablespaces \
 
 # 2. Uploaded files and .env
 tar -czf ~/backups/files-$DATE.tar.gz \
-  mangrove-api/.env \
-  mangrove-api/public/uploads \
-  mangrove-api/storage/app/public
+  public_html/.env \
+  public_html/public/uploads \
+  public_html/storage/app/public
 ```
 
 Then download the `~/backups/` folder with the cPanel File Manager or an FTP client.
@@ -212,7 +218,7 @@ Then download the `~/backups/` folder with the cPanel File Manager or an FTP cli
 
     mysqldump --single-transaction --routines --no-tablespaces DB_DATABASE | gzip > "$DIR/db-$DATE.sql.gz"
     tar -czf "$DIR/files-$DATE.tar.gz" -C ~ \
-      mangrove-api/.env mangrove-api/public/uploads mangrove-api/storage/app/public
+      public_html/.env public_html/public/uploads public_html/storage/app/public
 
     # Keep the last 14 days only
     find "$DIR" -type f -mtime +14 -delete
@@ -247,7 +253,7 @@ Then download the `~/backups/` folder with the cPanel File Manager or an FTP cli
 3. **Finish up:**
 
     ```bash
-    cd ~/mangrove-api
+    cd ~/public_html
     php artisan storage:link
     php artisan migrate --force
     php artisan optimize
