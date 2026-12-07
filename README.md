@@ -43,11 +43,11 @@ Live site: [mangrove-collection.com](https://mangrove-collection.com)
 
 One Laravel application serves everything from a single domain.
 
-| Part       | Where                     | Built with                                                        |
-| ---------- | ------------------------- | ----------------------------------------------------------------- |
-| Storefront | `/`                       | Laravel 13, Livewire 4 (`wire:navigate`), Alpine.js, Tailwind CSS |
-| Dashboard  | `/dashboard`              | React 19, React Router, Redux Toolkit, TanStack Query, Recharts   |
-| API        | `/api/v1`                 | Laravel Sanctum (cookie sessions), MySQL 8                        |
+| Part       | Where        | Built with                                                        |
+| ---------- | ------------ | ----------------------------------------------------------------- |
+| Storefront | `/`          | Laravel 13, Livewire 4 (`wire:navigate`), Alpine.js, Tailwind CSS |
+| Dashboard  | `/dashboard` | React 19, React Router, Redux Toolkit, TanStack Query, Recharts   |
+| API        | `/api/v1`    | Laravel Sanctum (cookie sessions), MySQL 8                        |
 
 PHP 8.3+ (production runs 8.5). Deployment runs from GitHub Actions to cPanel hosting over FTP
 (see [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)).
@@ -113,25 +113,25 @@ Requirements: **PHP 8.3+**, **Composer**, **Node.js 22+**, **pnpm 10** and **MyS
     pnpm dev
     ```
 
-    | Page       | URL                              |
-    | ---------- | -------------------------------- |
-    | Storefront | http://localhost:8000            |
-    | Dashboard  | http://localhost:8000/dashboard  |
-    | API        | http://localhost:8000/api/v1     |
+    | Page       | URL                             |
+    | ---------- | ------------------------------- |
+    | Storefront | http://localhost:8000           |
+    | Dashboard  | http://localhost:8000/dashboard |
+    | API        | http://localhost:8000/api/v1    |
 
 > Use `localhost` everywhere, not `127.0.0.1`. Cookies are per host, so mixing the two looks like being
 > signed out.
 
 ### Useful scripts
 
-| Command                  | What it does                                        |
-| ------------------------ | --------------------------------------------------- |
-| `php artisan serve`      | Laravel (storefront, dashboard shell and API)       |
-| `pnpm dev`               | Vite dev server with hot reload                     |
-| `pnpm build`             | Type-check and build the production assets          |
-| `pnpm lint`              | Lint the dashboard code                             |
-| `php artisan test`       | PHP test suite                                      |
-| `vendor/bin/pint`        | Format PHP code                                     |
+| Command             | What it does                                  |
+| ------------------- | --------------------------------------------- |
+| `php artisan serve` | Laravel (storefront, dashboard shell and API) |
+| `pnpm dev`          | Vite dev server with hot reload               |
+| `pnpm build`        | Type-check and build the production assets    |
+| `pnpm lint`         | Lint the dashboard code                       |
+| `php artisan test`  | PHP test suite                                |
+| `vendor/bin/pint`   | Format PHP code                               |
 
 ## Deployment
 
@@ -154,9 +154,9 @@ troubleshooting are in **[DEPLOYMENT.md](DEPLOYMENT.md)**.
 The code is safe on GitHub and can always be rebuilt and redeployed from it. What is
 **not** in Git, and must be backed up, is the live data on the server:
 
-| What                 | Where (on the server)                | Why it matters                                                                                             |
-| -------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
-| **MySQL database**   | the database named in `DB_DATABASE`  | Products, orders, customers, payments, blog posts, reviews, settings (including SMTP, SMS and Google keys) |
+| What                 | Where (on the server)               | Why it matters                                                                                             |
+| -------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| **MySQL database**   | the database named in `DB_DATABASE` | Products, orders, customers, payments, blog posts, reviews, settings (including SMTP, SMS and Google keys) |
 | **Uploaded images**  | `~/public_html/public/uploads/`     | Category images, review photos                                                                             |
 | **Media library**    | `~/public_html/storage/app/public/` | Product photos, avatars, blog images and videos                                                            |
 | **Environment file** | `~/public_html/.env`                | Database password and `APP_KEY`                                                                            |
@@ -275,5 +275,3 @@ Then download the `~/backups/` folder with the cPanel File Manager or an FTP cli
 ## License
 
 Private project. All rights reserved © Mangrove Collection.
-
-cursor contrubution off
