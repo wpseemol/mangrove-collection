@@ -274,3 +274,5 @@ Then download the `~/backups/` folder with the cPanel File Manager or an FTP cli
 ## License
 
 Private project. All rights reserved © Mangrove Collection.
+
+now re run the deplyment
