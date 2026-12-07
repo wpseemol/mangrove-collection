@@ -8,13 +8,13 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Customer review photos live on the `uploads` disk as `reviews/{yyyymm}/{random}.webp`.
+ * Customer review photos live on the `public` disk (storage/app/public) as `reviews/{yyyymm}/{random}.webp`.
  * Each upload is decoded, turned upright (phone EXIF orientation), shrunk to fit
  * MAX_SIDE and re-encoded with GD, which drops metadata (GPS) and anything hidden in the file.
  */
 class ReviewImageService
 {
-    public const DISK = 'uploads';
+    public const DISK = 'public';
 
     public const DIRECTORY = 'reviews';
 

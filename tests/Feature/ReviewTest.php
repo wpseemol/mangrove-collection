@@ -26,7 +26,7 @@ class ReviewTest extends TestCase
     {
         parent::setUp();
 
-        Storage::fake('uploads');
+        Storage::fake('public');
         $this->product = Product::factory()->withVariant(500, 20)->create();
     }
 
@@ -92,7 +92,7 @@ class ReviewTest extends TestCase
         $this->assertSame('01712345678', $review->reviewer_phone);
         foreach ($review->images as $path) {
             $this->assertMatchesRegularExpression('#^reviews/\d{6}/[a-z0-9]{24}\.webp$#', $path);
-            Storage::disk('uploads')->assertExists($path);
+            Storage::disk('public')->assertExists($path);
         }
 
         $this->product->refresh();
@@ -134,7 +134,7 @@ class ReviewTest extends TestCase
         ])->assertUnprocessable()->assertJsonValidationErrors('images.0');
 
         $this->assertDatabaseCount('product_reviews', 0);
-        $this->assertSame([], Storage::disk('uploads')->allFiles());
+        $this->assertSame([], Storage::disk('public')->allFiles());
     }
 
     public function test_review_token_is_required_and_bound_to_the_product(): void
@@ -195,8 +195,8 @@ class ReviewTest extends TestCase
             ->assertJsonCount(2, 'data.images')
             ->assertJsonPath('data.images.0.path', $keep);
 
-        Storage::disk('uploads')->assertExists($keep);
-        Storage::disk('uploads')->assertMissing($drop);
+        Storage::disk('public')->assertExists($keep);
+        Storage::disk('public')->assertMissing($drop);
         $this->assertNotNull(ProductReview::query()->find($id)->edited_at);
         $this->assertSame(5.0, $this->product->refresh()->rating_avg);
 
@@ -215,7 +215,7 @@ class ReviewTest extends TestCase
 
         $this->assertDatabaseMissing('product_reviews', ['id' => $id]);
         foreach ($paths as $path) {
-            Storage::disk('uploads')->assertMissing($path);
+            Storage::disk('public')->assertMissing($path);
         }
         $this->assertSame(0, $this->product->refresh()->rating_count);
         $this->verify('01712345678')->assertOk()->assertJsonPath('data.status', 'can_review');

@@ -8,13 +8,13 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Category images live on the `uploads` disk (public/uploads) as
+ * Category images live on the `public` disk (storage/app/public) as
  * `category/{category-name}-{random}.webp`. Every upload is decoded and
  * re-encoded with GD, which drops anything hidden inside the original file.
  */
 class CategoryImageService
 {
-    public const DISK = 'uploads';
+    public const DISK = 'public';
 
     public const DIRECTORY = 'category';
 

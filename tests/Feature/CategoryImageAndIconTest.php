@@ -18,7 +18,7 @@ class CategoryImageAndIconTest extends TestCase
     {
         parent::setUp();
 
-        Storage::fake('uploads');
+        Storage::fake('public');
         Sanctum::actingAs(User::factory()->manager()->create());
     }
 
@@ -41,7 +41,7 @@ class CategoryImageAndIconTest extends TestCase
         }
     }
 
-    public function test_category_image_is_stored_in_uploads_category_named_after_the_category(): void
+    public function test_category_image_is_stored_in_public_storage_named_after_the_category(): void
     {
         $response = $this->post('/api/v1/admin/categories', [
             'name' => 'Sundarban Honey',
@@ -55,10 +55,10 @@ class CategoryImageAndIconTest extends TestCase
         $path = Category::query()->sole()->image;
 
         $this->assertMatchesRegularExpression('#^category/sundarban-honey-[a-z0-9]{8}\.webp$#', $path);
-        Storage::disk('uploads')->assertExists($path);
+        Storage::disk('public')->assertExists($path);
         $this->assertStringEndsWith('/'.$path, $response->json('data.image'));
 
-        [$width, $height] = getimagesizefromstring(Storage::disk('uploads')->get($path));
+        [$width, $height] = getimagesizefromstring(Storage::disk('public')->get($path));
         $this->assertSame([800, 600], [$width, $height]);
     }
 
@@ -79,7 +79,7 @@ class CategoryImageAndIconTest extends TestCase
             'image' => UploadedFile::fake()->create('shell.php', 10, 'image/jpeg'),
         ], ['Accept' => 'application/json'])->assertUnprocessable()->assertJsonValidationErrors('image');
 
-        Storage::disk('uploads')->assertDirectoryEmpty('category');
+        Storage::disk('public')->assertDirectoryEmpty('category');
     }
 
     public function test_unknown_icons_are_rejected(): void
@@ -106,14 +106,14 @@ class CategoryImageAndIconTest extends TestCase
 
         $second = $category->fresh()->image;
         $this->assertNotSame($first, $second);
-        Storage::disk('uploads')->assertMissing($first);
-        Storage::disk('uploads')->assertExists($second);
+        Storage::disk('public')->assertMissing($first);
+        Storage::disk('public')->assertExists($second);
 
         $this->post("/api/v1/admin/categories/{$category->id}", ['_method' => 'PUT', 'remove_image' => '1'], ['Accept' => 'application/json'])
             ->assertOk()
             ->assertJsonPath('data.image', null);
 
-        Storage::disk('uploads')->assertMissing($second);
+        Storage::disk('public')->assertMissing($second);
     }
 
     public function test_deleting_a_category_deletes_its_image(): void
@@ -127,7 +127,7 @@ class CategoryImageAndIconTest extends TestCase
 
         $this->deleteJson("/api/v1/admin/categories/{$category->id}")->assertNoContent();
 
-        Storage::disk('uploads')->assertMissing($category->image);
+        Storage::disk('public')->assertMissing($category->image);
     }
 
     public function test_html_php_and_sql_are_rejected_in_category_fields(): void

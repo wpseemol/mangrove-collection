@@ -31,7 +31,7 @@ class ProductPageTest extends TestCase
     {
         parent::setUp();
 
-        Storage::fake('uploads');
+        Storage::fake('public');
         $this->product = Product::factory()->withVariant(500, 20)->create([
             'name' => 'Sundarban Mud Crab',
             'unit' => 'kg',
@@ -177,7 +177,7 @@ class ProductPageTest extends TestCase
         $this->assertSame("Very fresh crab.\n\nWill order again.", $review->comment);
         $this->assertSame('01712345678', $review->reviewer_phone);
         $this->assertCount(1, $review->images);
-        Storage::disk('uploads')->assertExists($review->images[0]);
+        Storage::disk('public')->assertExists($review->images[0]);
         $this->assertSame(5.0, $this->product->refresh()->rating_avg);
 
         Livewire::test(ProductRating::class, ['productId' => $this->product->id, 'rating' => ['average' => 0, 'count' => 0]])
@@ -199,7 +199,7 @@ class ProductPageTest extends TestCase
         $this->assertSame(3, $review->rating);
         $this->assertNull($review->images);
         $this->assertNotNull($review->edited_at);
-        Storage::disk('uploads')->assertMissing($oldPhoto);
+        Storage::disk('public')->assertMissing($oldPhoto);
 
         $reviews->call('openDialog')
             ->assertSee('Delete your review?')

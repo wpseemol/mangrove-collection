@@ -157,8 +157,7 @@ The code is safe on GitHub and can always be rebuilt and redeployed from it. Wha
 | What                 | Where (on the server)               | Why it matters                                                                                             |
 | -------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | **MySQL database**   | the database named in `DB_DATABASE` | Products, orders, customers, payments, blog posts, reviews, settings (including SMTP, SMS and Google keys) |
-| **Uploaded images**  | `~/public_html/public/uploads/`     | Category images, review photos                                                                             |
-| **Media library**    | `~/public_html/storage/app/public/` | Product photos, avatars, blog images and videos                                                            |
+| **Uploaded images**  | `~/public_html/storage/app/public/` | Category images, review photos, product photos, avatars, blog images and videos                            |
 | **Environment file** | `~/public_html/.env`                | Database password and `APP_KEY`                                                                            |
 
 > **Keep `APP_KEY` safe.** Secret settings in the database (SMTP, SMS, Google sign-in) are encrypted
@@ -170,7 +169,7 @@ The code is safe on GitHub and can always be rebuilt and redeployed from it. Wha
 1. Log in to cPanel and open **Files > Backup** (or **Backup Wizard**).
 2. Under **Download a MySQL Database Backup**, click the Mangrove database. A `.sql.gz` file downloads.
 3. Under **Download a Home Directory Backup**, download the full home folder. This includes
-   `public_html/` with `.env`, `public/uploads/` and `storage/app/public/`.
+   `public_html/` with `.env` and `storage/app/public/`.
 4. Copy both files to a safe place outside the server (external drive, Google Drive, OneDrive).
 
 Alternatively, export only the database from **phpMyAdmin**: select the database, open **Export**,
