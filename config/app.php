@@ -1,5 +1,7 @@
 <?php
 
+use Illuminate\Support\Facades\Facade;
+
 return [
 
     /*
@@ -122,5 +124,21 @@ return [
         'driver' => env('APP_MAINTENANCE_DRIVER', 'file'),
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Class Aliases
+    |--------------------------------------------------------------------------
+    |
+    | Storefront helpers used directly in Blade views, e.g. `Site::price(...)`.
+    |
+    */
+
+    'aliases' => Facade::defaultAliases()->merge([
+        'Catalog' => App\Support\Catalog::class,
+        'Format' => App\Support\Format::class,
+        'Seo' => App\Support\Seo::class,
+        'Site' => App\Support\Site::class,
+    ])->toArray(),
 
 ];
