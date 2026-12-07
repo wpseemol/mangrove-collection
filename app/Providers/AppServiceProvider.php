@@ -4,11 +4,13 @@ namespace App\Providers;
 
 use App\Models\User;
 use App\Services\SettingsService;
+use App\Support\Tw;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\View\ComponentAttributeBag;
 use Laravel\Sanctum\Sanctum;
 
 class AppServiceProvider extends ServiceProvider
@@ -34,16 +36,17 @@ class AppServiceProvider extends ServiceProvider
         Sanctum::getAccessTokenFromRequestUsing(fn () => null);
 
         ResetPassword::createUrlUsing(function (User $user, string $token) {
-            $settings = $this->app->make(SettingsService::class);
-            // The storefront is a static export with trailing-slash URLs; the dashboard is an SPA.
-            $page = $user->isStaff()
-                ? rtrim((string) $settings->get('dashboard_url'), '/').'/reset-password'
-                : rtrim((string) $settings->get('storefront_url'), '/').'/reset-password/';
+            $query = ['token' => $token, 'email' => $user->email];
 
-            return $page.'?'.http_build_query([
-                'token' => $token,
-                'email' => $user->email,
-            ]);
+            return $user->isStaff()
+                ? url('/dashboard/reset-password').'?'.http_build_query($query)
+                : route('password.reset', $query);
+        });
+
+        // `<div {{ $attributes->twMerge('p-2 bg-card') }}>`: the caller's classes override conflicting defaults.
+        ComponentAttributeBag::macro('twMerge', function (?string ...$classes): ComponentAttributeBag {
+            /** @var ComponentAttributeBag $this */
+            return $this->except('class')->merge(['class' => Tw::merge(...$classes, ...[(string) $this->get('class', '')])]);
         });
     }
 
