@@ -1,8 +1,5 @@
-packages:
-  - frontend
-  - dashboard
+onlyBuiltDependencies:
+  - '@tailwindcss/oxide'
 
 ignoredBuiltDependencies:
   - esbuild
-  - sharp
-  - unrs-resolver
