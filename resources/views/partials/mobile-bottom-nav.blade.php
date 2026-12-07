@@ -20,7 +20,10 @@
 
 <nav
     aria-label="Primary"
-    class="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur supports-[backdrop-filter]:bg-background/85 md:hidden"
+    x-data
+    x-bind:class="$store.scroll.hidden && 'translate-y-full'"
+    x-on:focusin="$store.scroll.reset()"
+    class="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur transition-transform duration-300 ease-out motion-reduce:transition-none supports-[backdrop-filter]:bg-background/85 md:hidden"
 >
     <ul class="grid h-16 grid-cols-5">
         @foreach ($tabs as $tab)

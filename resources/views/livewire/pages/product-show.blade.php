@@ -124,7 +124,7 @@
         </section>
     @endif
 
-    <div class="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 border-t bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/85 md:hidden">
+    <div x-data x-bind:class="$store.scroll.hidden && 'translate-y-[calc(4rem+env(safe-area-inset-bottom))]'" class="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 border-t bg-background/95 backdrop-blur transition-transform duration-300 ease-out motion-reduce:transition-none supports-backdrop-filter:bg-background/85 md:hidden">
         <div class="flex items-center gap-2 px-4 py-2.5">
             <div class="mr-auto min-w-0 leading-tight">
                 <p class="truncate text-xs text-muted-foreground" @if ($mobileLabel === null) x-text="variant?.title ?? ''" @endif>{{ $mobileLabel ?? ($variant['title'] ?? '') }}</p>

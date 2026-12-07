@@ -6,6 +6,7 @@ import contactForm from './storefront/contact-form'
 import productDetail from './storefront/product-detail'
 import productGallery from './storefront/product-gallery'
 import productSlider from './storefront/product-slider'
+import scrollDirection from './storefront/scroll-direction'
 import searchBox from './storefront/search-box'
 import stickyHeader from './storefront/sticky-header'
 import toaster, { toast } from './storefront/toaster'
@@ -21,5 +22,6 @@ Alpine.data('productSlider', productSlider)
 Alpine.data('searchBox', searchBox)
 Alpine.data('stickyHeader', stickyHeader)
 Alpine.store('toasts', toaster)
+Alpine.store('scroll', scrollDirection)
 
 Livewire.start()

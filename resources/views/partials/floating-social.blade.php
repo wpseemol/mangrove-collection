@@ -9,7 +9,10 @@
 @if ($whatsapp || $messenger)
     <aside
         aria-label="Contact us"
+        x-data
+        x-bind:class="$store.scroll.hidden && 'max-md:translate-y-[calc(4rem+env(safe-area-inset-bottom))]'"
         @class([
+            'transition-transform duration-300 ease-out motion-reduce:transition-none',
             'fixed z-30 flex flex-col items-center gap-2.5 md:bottom-6',
             $left ? 'left-4 md:left-6' : 'right-4 md:right-6',
             request()->routeIs('product.show') ? 'bottom-[calc(9.5rem+env(safe-area-inset-bottom))]' : 'bottom-[calc(5rem+env(safe-area-inset-bottom))]',
