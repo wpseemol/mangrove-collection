@@ -4,13 +4,14 @@ import { Navigate, Outlet, useLocation } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { useSession } from '@/lib/queries'
 import { isStaff } from '@/lib/types'
-import { useAuthStore } from '@/stores/auth'
+import { useAppSelector } from '@/stores/hooks'
+import { selectUser } from '@/stores/auth'
 
 /** Checks the session cookie with `/auth/session` and keeps customers out of the dashboard. */
 export function ProtectedRoute() {
   const location = useLocation()
   const { isPending, isError, refetch, isRefetching } = useSession()
-  const user = useAuthStore((state) => state.user)
+  const user = useAppSelector(selectUser)
 
   if (isPending) {
     return (

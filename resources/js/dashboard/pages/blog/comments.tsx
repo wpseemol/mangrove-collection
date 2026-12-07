@@ -19,7 +19,8 @@ import { blogPostsQueryKey } from '@/lib/queries'
 import { TONES } from '@/lib/tones'
 import { isAdmin, type BlogComment, type BlogCommentList } from '@/lib/types'
 import { cn } from '@/lib/utils'
-import { useAuthStore } from '@/stores/auth'
+import { useAppSelector } from '@/stores/hooks'
+import { selectUser } from '@/stores/auth'
 
 const commentsQueryKey = ['admin', 'blog', 'comments'] as const
 type Tab = 'all' | 'visible' | 'hidden'
@@ -39,7 +40,7 @@ const timeAgo = (value: string) => {
 
 export function BlogCommentsPage() {
   const queryClient = useQueryClient()
-  const admin = isAdmin(useAuthStore((state) => state.user))
+  const admin = isAdmin(useAppSelector(selectUser))
   const [params, setParams] = useSearchParams()
   const [deleting, setDeleting] = useState<BlogComment | null>(null)
 

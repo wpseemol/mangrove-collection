@@ -1,4 +1,4 @@
-import { create } from 'zustand'
+import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
 
 import type { User } from '@/lib/types'
 
@@ -6,17 +6,30 @@ import type { User } from '@/lib/types'
 if (typeof window !== 'undefined') window.localStorage.removeItem('mc-dashboard-auth')
 
 /**
- * In-memory only. The session itself is the API's HttpOnly cookie; this mirrors
+ * In-memory only. The session itself is Laravel's HttpOnly cookie; this mirrors
  * the user returned by `/auth/session` so components can read it synchronously.
  */
 type AuthState = {
   user: User | null
-  setUser: (user: User) => void
-  clear: () => void
 }
 
-export const useAuthStore = create<AuthState>()((set) => ({
-  user: null,
-  setUser: (user) => set({ user }),
-  clear: () => set({ user: null }),
-}))
+const initialState: AuthState = { user: null }
+
+export const authSlice = createSlice({
+  name: 'auth',
+  initialState,
+  reducers: {
+    setUser(state, action: PayloadAction<User>) {
+      state.user = action.payload
+    },
+    clearUser(state) {
+      state.user = null
+    },
+  },
+  selectors: {
+    selectUser: (state) => state.user,
+  },
+})
+
+export const { setUser, clearUser } = authSlice.actions
+export const { selectUser } = authSlice.selectors

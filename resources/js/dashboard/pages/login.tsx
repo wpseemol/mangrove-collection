@@ -12,14 +12,16 @@ import { Input } from '@/components/ui/input'
 import { api, ApiError } from '@/lib/api'
 import { sessionQueryKey, useSession } from '@/lib/queries'
 import { isStaff, type AuthResponse } from '@/lib/types'
-import { useAuthStore } from '@/stores/auth'
+import { useAppDispatch, useAppSelector } from '@/stores/hooks'
+import { selectUser, setUser } from '@/stores/auth'
 
 export function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const queryClient = useQueryClient()
   const { isPending: checkingSession } = useSession()
-  const { user, setUser } = useAuthStore()
+  const dispatch = useAppDispatch()
+  const user = useAppSelector(selectUser)
   const [login, setLogin] = useState('')
   const [password, setPassword] = useState('')
 
@@ -28,7 +30,7 @@ export function LoginPage() {
   const mutation = useMutation({
     mutationFn: () => api<AuthResponse>('/auth/dashboard/login', { method: 'POST', body: { login, password } }),
     onSuccess: (response) => {
-      setUser(response.user)
+      dispatch(setUser(response.user))
       queryClient.setQueryData(sessionQueryKey, { authenticated: true, user: response.user })
       navigate(from, { replace: true })
     },

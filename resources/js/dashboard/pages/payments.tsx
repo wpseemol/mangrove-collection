@@ -22,7 +22,8 @@ import { isAdmin, type Payment, type PaymentQueue } from '@/lib/types'
 import { paymentsQueryKey } from '@/lib/queries'
 import { TONES } from '@/lib/tones'
 import { cn } from '@/lib/utils'
-import { useAuthStore } from '@/stores/auth'
+import { useAppSelector } from '@/stores/hooks'
+import { selectUser } from '@/stores/auth'
 
 const TABS = [
   { value: 'submitted', label: 'To verify' },
@@ -74,7 +75,7 @@ function CopyText({ value }: { value: string }) {
 
 export function PaymentsPage() {
   const [params, setParams] = useSearchParams()
-  const admin = isAdmin(useAuthStore((state) => state.user))
+  const admin = isAdmin(useAppSelector(selectUser))
 
   const tab = (TABS.some((t) => t.value === params.get('tab')) ? params.get('tab') : 'submitted') as Tab
   const method = params.get('method') ?? 'all'

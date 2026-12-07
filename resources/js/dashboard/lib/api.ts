@@ -1,6 +1,7 @@
 import { API_URL } from '@/lib/config'
 import { findUnsafeFields } from '@/lib/validation'
-import { useAuthStore } from '@/stores/auth'
+import { store } from '@/stores'
+import { clearUser } from '@/stores/auth'
 
 export class ApiError extends Error {
   status: number
@@ -104,7 +105,7 @@ export async function api<T>(path: string, { query, body, headers, blogHtmlField
 
   if (!response.ok) {
     if (response.status === 401) {
-      useAuthStore.getState().clear()
+      store.dispatch(clearUser())
     }
 
     throw new ApiError(payload.message ?? 'Something went wrong. Please try again.', response.status, payload.errors)

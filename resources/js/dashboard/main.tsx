@@ -25,7 +25,7 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <TooltipProvider delayDuration={0}>
-        <BrowserRouter>
+        <BrowserRouter basename="/dashboard">
           <App />
         </BrowserRouter>
       </TooltipProvider>

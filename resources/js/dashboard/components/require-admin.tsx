@@ -3,14 +3,15 @@ import { Link, Outlet } from 'react-router'
 
 import { Button } from '@/components/ui/button'
 import { isAdmin } from '@/lib/types'
-import { useAuthStore } from '@/stores/auth'
+import { useAppSelector } from '@/stores/hooks'
+import { selectUser } from '@/stores/auth'
 
 /**
  * Admin-only pages. The API enforces the same rule (`role:admin`), so this only
  * spares managers a page full of 403 errors.
  */
 export function RequireAdmin() {
-  const user = useAuthStore((state) => state.user)
+  const user = useAppSelector(selectUser)
 
   if (!isAdmin(user)) {
     return (

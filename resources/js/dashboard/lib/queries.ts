@@ -13,7 +13,8 @@ import type {
   PaymentQueue,
   SessionResponse,
 } from '@/lib/types'
-import { useAuthStore } from '@/stores/auth'
+import { store } from '@/stores'
+import { clearUser, setUser } from '@/stores/auth'
 
 export const sessionQueryKey = ['session'] as const
 
@@ -27,9 +28,7 @@ export function useSession() {
     queryKey: sessionQueryKey,
     queryFn: async () => {
       const session = await api<SessionResponse>('/auth/session')
-      const store = useAuthStore.getState()
-      if (session.user) store.setUser(session.user)
-      else store.clear()
+      store.dispatch(session.user ? setUser(session.user) : clearUser())
       return session
     },
     staleTime: 5 * 60 * 1000,

@@ -41,7 +41,8 @@ import { blogCategoriesQueryKey, blogPostsQueryKey, useBlogCategories } from '@/
 import { TONES } from '@/lib/tones'
 import { isAdmin, type BlogPost, type BlogPostList, type BlogStatus } from '@/lib/types'
 import { cn } from '@/lib/utils'
-import { useAuthStore } from '@/stores/auth'
+import { useAppSelector } from '@/stores/hooks'
+import { selectUser } from '@/stores/auth'
 
 type Tab = 'all' | BlogStatus
 const TABS: Tab[] = ['all', 'published', 'draft']
@@ -152,7 +153,7 @@ export function BlogPostsPage() {
   const { data: categories } = useBlogCategories()
   const [view, setView] = useState<BlogView>(readBlogView)
   const [deleting, setDeleting] = useState<BlogPost | null>(null)
-  const admin = isAdmin(useAuthStore((state) => state.user))
+  const admin = isAdmin(useAppSelector(selectUser))
 
   const tab = (TABS.find((t) => t === params.get('status')) ?? 'all') as Tab
   const sort = SORTS.find((s) => s.value === params.get('sort'))?.value ?? 'latest'

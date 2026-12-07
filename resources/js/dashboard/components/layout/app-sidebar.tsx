@@ -52,7 +52,8 @@ import {
 import { STOREFRONT_URL } from '@/lib/config'
 import { useAwaitingPaymentsCount, usePendingOrdersCount } from '@/lib/queries'
 import { isAdmin } from '@/lib/types'
-import { useAuthStore } from '@/stores/auth'
+import { useAppSelector } from '@/stores/hooks'
+import { selectUser } from '@/stores/auth'
 
 type NavItem = {
   title: string
@@ -117,7 +118,7 @@ const NAV: { label: string; items: NavItem[] }[] = [
 export function AppSidebar() {
   const { pathname } = useLocation()
   const { isMobile, setOpenMobile } = useSidebar()
-  const admin = isAdmin(useAuthStore((state) => state.user))
+  const admin = isAdmin(useAppSelector(selectUser))
   const { data: awaitingPayments } = useAwaitingPaymentsCount()
   const { data: pendingOrders } = usePendingOrdersCount()
   const badges = { payments: awaitingPayments ?? 0, orders: pendingOrders ?? 0 }
@@ -215,7 +216,7 @@ export function AppSidebar() {
 }
 
 function NavUser({ isMobile }: { isMobile: boolean }) {
-  const user = useAuthStore((state) => state.user)
+  const user = useAppSelector(selectUser)
   const logout = useLogout()
 
   return (

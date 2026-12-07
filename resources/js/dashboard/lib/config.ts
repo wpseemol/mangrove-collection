@@ -1,3 +1,4 @@
-export const API_URL = (import.meta.env.VITE_API_URL || 'https://api.mangrove-collection.com/v1').replace(/\/+$/, '')
+/** The dashboard is served by the same Laravel app as the storefront and the API, so everything is same-origin. */
+export const STOREFRONT_URL = window.location.origin
 
-export const STOREFRONT_URL = (import.meta.env.VITE_STOREFRONT_URL || 'https://mangrove-collection.com').replace(/\/+$/, '')
+export const API_URL = `${STOREFRONT_URL}/api/v1`

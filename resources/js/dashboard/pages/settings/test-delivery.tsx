@@ -8,7 +8,8 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { ApiError, api, errorMessage } from '@/lib/api'
-import { useAuthStore } from '@/stores/auth'
+import { useAppSelector } from '@/stores/hooks'
+import { selectUser } from '@/stores/auth'
 
 const CHANNELS = {
   mail: {
@@ -37,7 +38,7 @@ const CHANNELS = {
 
 export function TestDelivery({ channel }: { channel: keyof typeof CHANNELS }) {
   const config = CHANNELS[channel]
-  const user = useAuthStore((state) => state.user)
+  const user = useAppSelector(selectUser)
   const [to, setTo] = useState(() => (channel === 'mail' ? (user?.email ?? '') : (user?.phone ?? '')))
   const [error, setError] = useState<string>()
 

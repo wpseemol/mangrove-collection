@@ -32,7 +32,8 @@ import { ORDER_STATUS_LABEL, ORDER_STATUSES } from '@/lib/orders'
 import { TONES } from '@/lib/tones'
 import type { DashboardStats, OrderStatus } from '@/lib/types'
 import { cn } from '@/lib/utils'
-import { useAuthStore } from '@/stores/auth'
+import { useAppSelector } from '@/stores/hooks'
+import { selectUser } from '@/stores/auth'
 
 const RANGES = [7, 30, 90] as const
 type Metric = 'revenue' | 'orders'
@@ -81,7 +82,7 @@ function AttentionTile({ to, icon: Icon, count, label, hint, tone }: { to: strin
 }
 
 export function OverviewPage() {
-  const user = useAuthStore((state) => state.user)
+  const user = useAppSelector(selectUser)
   const [days, setDays] = useState<(typeof RANGES)[number]>(30)
   const [metric, setMetric] = useState<Metric>('revenue')
 

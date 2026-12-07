@@ -19,7 +19,8 @@ import {
 } from '@/lib/contact-content'
 import { usePublicSettings } from '@/lib/queries'
 import { isAdmin } from '@/lib/types'
-import { useAuthStore } from '@/stores/auth'
+import { useAppSelector } from '@/stores/hooks'
+import { selectUser } from '@/stores/auth'
 
 import { seoFromPage, validateStrings, type Seo } from '../home-page/content-form'
 import { FormattingHint, ItemList, Section, ToggleRow } from '../home-page/fields'
@@ -241,7 +242,7 @@ function ContactFields({ tools }: { tools: EditorTools<Draft> }) {
 }
 
 function SettingsLink({ tab, what, extra }: { tab: string; what: string; extra?: { tab: string; label: string } }) {
-  const admin = isAdmin(useAuthStore((state) => state.user))
+  const admin = isAdmin(useAppSelector(selectUser))
 
   return (
     <div className="flex flex-col gap-3 rounded-xl border border-dashed p-4 sm:flex-row sm:items-center sm:justify-between">

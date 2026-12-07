@@ -45,7 +45,8 @@ import type { AdminUser, UserList, UserRole } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { ROLES, ROLE_ORDER, initials } from '@/pages/users/roles'
 import { UserDialog } from '@/pages/users/user-dialog'
-import { useAuthStore } from '@/stores/auth'
+import { useAppSelector } from '@/stores/hooks'
+import { selectUser } from '@/stores/auth'
 
 type Tab = 'all' | UserRole
 type Status = 'all' | 'active' | 'inactive'
@@ -55,7 +56,7 @@ const STATUSES: Status[] = ['all', 'active', 'inactive']
 
 export function UsersPage() {
   const queryClient = useQueryClient()
-  const me = useAuthStore((state) => state.user)
+  const me = useAppSelector(selectUser)
   const [params, setParams] = useSearchParams()
 
   const tab = (TABS.find((t) => t === params.get('role')) ?? 'all') as Tab
