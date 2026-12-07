@@ -1,4 +1,11 @@
-<div class="container py-16">
-    <h1 class="font-heading text-3xl font-semibold">Blog</h1>
-    <p class="mt-2 text-muted-foreground">This page is being ported from the Next.js storefront.</p>
-</div>
+<x-blog.listing
+    :title="$title"
+    :description="$description"
+    :base-path="$basePath"
+    :breadcrumb="$breadcrumb"
+    :categories="$categories"
+    :posts="$posts"
+    :featured="$featured"
+    :filters="$filters"
+    :filtered="$filtered"
+/>

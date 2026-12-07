@@ -138,6 +138,17 @@ class PaymentService
         });
     }
 
+    /**
+     * The order owner may submit while signed in; guests must give the phone number used on the order.
+     */
+    public function canSubmitFor(?Order $order, ?User $user, ?string $phone): bool
+    {
+        return $order !== null && (
+            ($user && $order->user_id === $user->id)
+            || (filled($phone) && $order->customer_phone === $phone)
+        );
+    }
+
     public function verify(Payment $payment, User $reviewer): Payment
     {
         $payment = DB::transaction(function () use ($payment, $reviewer) {

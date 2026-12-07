@@ -1,11 +1,23 @@
 import { Alpine, Livewire } from '../../vendor/livewire/livewire/dist/livewire.esm'
 
 import carousel from './storefront/carousel'
+import cartSummary from './storefront/cart-summary'
+import contactForm from './storefront/contact-form'
+import productDetail from './storefront/product-detail'
+import productGallery from './storefront/product-gallery'
+import productSlider from './storefront/product-slider'
+import searchBox from './storefront/search-box'
 import toaster, { toast } from './storefront/toaster'
 
 window.toast = toast
 
 Alpine.data('carousel', carousel)
+Alpine.data('cartSummary', cartSummary)
+Alpine.data('contactForm', contactForm)
+Alpine.data('productDetail', productDetail)
+Alpine.data('productGallery', productGallery)
+Alpine.data('productSlider', productSlider)
+Alpine.data('searchBox', searchBox)
 Alpine.store('toasts', toaster)
 
 Livewire.start()

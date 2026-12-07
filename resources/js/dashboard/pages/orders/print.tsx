@@ -40,7 +40,7 @@ export function OrderPrintPage() {
     phone: (s.contact_phone as string) || null,
     email: (s.contact_email as string) || null,
     address: (s.contact_address as string) || null,
-    website: ((s.storefront_url as string) || '').replace(/^https?:\/\//, '').replace(/\/+$/, '') || null,
+    website: window.location.host,
   }
 
   const printed = useRef(false)

@@ -11,22 +11,22 @@ class CorsTest extends TestCase
 
     public function test_the_site_origin_receives_credentialed_cors_headers(): void
     {
-        $this->withHeaders(['Origin' => 'http://localhost:8080'])
+        $this->withHeaders(['Origin' => 'http://localhost:8000'])
             ->getJson('/api/v1/settings')
             ->assertOk()
-            ->assertHeader('Access-Control-Allow-Origin', 'http://localhost:8080')
+            ->assertHeader('Access-Control-Allow-Origin', 'http://localhost:8000')
             ->assertHeader('Access-Control-Allow-Credentials', 'true');
     }
 
     public function test_preflight_allows_the_csrf_header(): void
     {
         $response = $this->withHeaders([
-            'Origin' => 'http://localhost:8080',
+            'Origin' => 'http://localhost:8000',
             'Access-Control-Request-Method' => 'POST',
             'Access-Control-Request-Headers' => 'x-xsrf-token,content-type',
         ])->options('/api/v1/auth/login')
             ->assertNoContent()
-            ->assertHeader('Access-Control-Allow-Origin', 'http://localhost:8080')
+            ->assertHeader('Access-Control-Allow-Origin', 'http://localhost:8000')
             ->assertHeader('Access-Control-Allow-Credentials', 'true');
 
         $this->assertStringContainsStringIgnoringCase('x-xsrf-token', (string) $response->headers->get('Access-Control-Allow-Headers'));
@@ -34,7 +34,7 @@ class CorsTest extends TestCase
 
     public function test_other_origins_are_not_allowed(): void
     {
-        foreach (['https://evil.example.com', 'http://localhost:3000', 'http://localhost:5173', 'https://localhost:8080'] as $origin) {
+        foreach (['https://evil.example.com', 'http://localhost:3000', 'http://localhost:5173', 'https://localhost:8000'] as $origin) {
             $response = $this->withHeaders(['Origin' => $origin])->getJson('/api/v1/settings');
 
             $this->assertNotEquals($origin, $response->headers->get('Access-Control-Allow-Origin'));
@@ -43,7 +43,7 @@ class CorsTest extends TestCase
 
     public function test_web_pages_do_not_send_cors_headers(): void
     {
-        $this->withHeaders(['Origin' => 'http://localhost:8080'])
+        $this->withHeaders(['Origin' => 'http://localhost:8000'])
             ->get('/up')
             ->assertHeaderMissing('Access-Control-Allow-Origin');
     }

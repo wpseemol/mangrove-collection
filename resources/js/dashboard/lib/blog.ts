@@ -1,7 +1,7 @@
 import { STOREFRONT_URL } from '@/lib/config'
 import type { BlogMediaType, BlogStatus, VideoProvider } from '@/lib/types'
 
-export const storefrontPostUrl = (slug: string) => `${STOREFRONT_URL}/blog/${encodeURIComponent(slug)}/`
+export const storefrontPostUrl = (slug: string) => `${STOREFRONT_URL}/blog/${encodeURIComponent(slug)}`
 
 export type MediaDraft = { key: string; type: BlogMediaType; provider: VideoProvider; url: string; caption: string }
 
@@ -26,7 +26,3 @@ export const normalizeSlug = (value: string) =>
 export const tidySlug = (value: string) => normalizeSlug(value).replace(/-+$/, '')
 
 export type BlogView = 'list' | 'grid'
-const VIEW_KEY = 'mangrove.blog.view'
-
-export const readBlogView = (): BlogView => (localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'grid')
-export const saveBlogView = (view: BlogView) => localStorage.setItem(VIEW_KEY, view)

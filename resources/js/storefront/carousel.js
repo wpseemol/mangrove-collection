@@ -50,5 +50,10 @@ export default function carousel({ autoplay = 0, ...options } = {}) {
     scrollTo(index) {
       embla?.scrollTo(index)
     },
+
+    /** Re-measure after slides were added, removed or regrouped; `newOptions` are merged into the current ones. */
+    reInit(newOptions = {}) {
+      embla?.reInit(newOptions)
+    },
   }
 }

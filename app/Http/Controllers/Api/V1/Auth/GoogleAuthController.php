@@ -4,13 +4,12 @@ namespace App\Http\Controllers\Api\V1\Auth;
 
 use App\Http\Controllers\Concerns\StartsAuthSession;
 use App\Http\Controllers\Controller;
-use App\Models\User;
+use App\Services\AuthService;
 use App\Services\SettingsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\ValidationException;
-use Laravel\Socialite\Contracts\User as SocialiteUser;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\GoogleProvider;
 use RuntimeException;
@@ -20,7 +19,7 @@ class GoogleAuthController extends Controller
 {
     use StartsAuthSession;
 
-    public function __construct(protected SettingsService $settings) {}
+    public function __construct(protected SettingsService $settings, protected AuthService $auth) {}
 
     /**
      * Returns the Google consent-screen URL for the authorization-code flow.
@@ -64,45 +63,9 @@ class GoogleAuthController extends Controller
             throw ValidationException::withMessages(['google' => 'Unable to authenticate with Google.']);
         }
 
-        $user = $this->resolveUser($googleUser);
-
-        if (! $user->is_active) {
-            throw ValidationException::withMessages(['google' => 'Your account has been deactivated.']);
-        }
+        $user = $this->auth->resolveGoogleUser($googleUser);
 
         return $this->startSession($request, $user, $request->boolean('remember'));
-    }
-
-    protected function resolveUser(SocialiteUser $googleUser): User
-    {
-        $email = strtolower((string) $googleUser->getEmail());
-
-        $verified = $googleUser->user['email_verified'] ?? null;
-
-        if ($email === '' || ($verified !== true && $verified !== 'true')) {
-            throw ValidationException::withMessages(['google' => 'Your Google account email is not verified.']);
-        }
-
-        $user = User::query()->where('google_id', $googleUser->getId())->first()
-            ?? User::query()->where('email', $email)->first();
-
-        if (! $user) {
-            return User::query()->create([
-                'name' => $googleUser->getName() ?: $email,
-                'email' => $email,
-                'avatar' => $googleUser->getAvatar(),
-                'google_id' => $googleUser->getId(),
-                'email_verified_at' => now(),
-            ]);
-        }
-
-        $user->forceFill(array_filter([
-            'google_id' => $user->google_id ?? $googleUser->getId(),
-            'avatar' => $user->avatar ?? $googleUser->getAvatar(),
-            'email_verified_at' => $user->email_verified_at ?? now(),
-        ]))->save();
-
-        return $user;
     }
 
     /**
@@ -126,12 +89,7 @@ class GoogleAuthController extends Controller
 
     protected function ensureConfigured(bool $requireRedirect = false): void
     {
-        $configured = $this->settings->get('google_login_enabled')
-            && $this->settings->filled('google_client_id')
-            && $this->settings->filled('google_client_secret')
-            && (! $requireRedirect || $this->settings->filled('google_redirect_uri'));
-
-        abort_unless($configured, 503, 'Google login is not configured.');
+        abort_unless($this->auth->googleConfigured($requireRedirect), 503, 'Google login is not configured.');
     }
 
     protected function driver(): GoogleProvider

@@ -22,7 +22,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { ApiError, api, errorMessage } from '@/lib/api'
-import { STOREFRONT_URL } from '@/lib/config'
+import { storefrontProductUrl } from '@/lib/config'
 import { cn } from '@/lib/utils'
 import { slugify } from '@/lib/format'
 import { useCategories } from '@/lib/queries'
@@ -258,7 +258,7 @@ function ProductForm({ product, initial }: { product?: Product; initial: Draft }
             {product?.status === 'published' && (
               <Button variant="outline" asChild>
                 <a
-                  href={`${STOREFRONT_URL}/product?slug=${encodeURIComponent(product.slug)}`}
+                  href={storefrontProductUrl(product.slug)}
                   target="_blank"
                   rel="noreferrer"
                 >

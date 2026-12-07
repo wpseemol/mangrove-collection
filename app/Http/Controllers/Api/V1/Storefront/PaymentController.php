@@ -34,14 +34,8 @@ class PaymentController extends Controller
     public function store(SubmitPaymentRequest $request, string $orderNumber, PaymentService $payments): OrderResource
     {
         $order = Order::query()->where('order_number', $orderNumber)->first();
-        $user = $request->user('sanctum');
 
-        $authorized = $order && (
-            ($user && $order->user_id === $user->id)
-            || ($request->filled('phone') && $order->customer_phone === $request->string('phone')->toString())
-        );
-
-        abort_unless($authorized, 404);
+        abort_unless($payments->canSubmitFor($order, $request->user('sanctum'), $request->string('phone')->toString()), 404);
 
         $payments->resubmit(
             $order,

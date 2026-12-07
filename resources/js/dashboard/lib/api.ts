@@ -1,4 +1,4 @@
-import { API_URL } from '@/lib/config'
+import { API_URL, STOREFRONT_URL } from '@/lib/config'
 import { findUnsafeFields } from '@/lib/validation'
 import { store } from '@/stores'
 import { clearUser } from '@/stores/auth'
@@ -30,21 +30,22 @@ type RequestOptions = Omit<RequestInit, 'body'> & {
 
 /** Laravel's CSRF cookie. Readable by JS (unlike the session cookie) so it can be echoed in a header. */
 const XSRF_COOKIE = 'XSRF-TOKEN'
-const CSRF_URL = `${new URL(API_URL).origin}/sanctum/csrf-cookie`
+const CSRF_URL = `${STOREFRONT_URL}/sanctum/csrf-cookie`
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
 
-function readCookie(name: string): string | null {
-  const match = document.cookie.split('; ').find((part) => part.startsWith(`${name}=`))
-  return match ? decodeURIComponent(match.slice(name.length + 1)) : null
+/** Value for the `X-XSRF-TOKEN` header. */
+export function readXsrfToken(): string | null {
+  const match = document.cookie.split('; ').find((part) => part.startsWith(`${XSRF_COOKIE}=`))
+  return match ? decodeURIComponent(match.slice(XSRF_COOKIE.length + 1)) : null
 }
 
 let csrfRequest: Promise<void> | null = null
 
 /** Makes sure the XSRF-TOKEN cookie exists before a state-changing request. */
-function ensureCsrfCookie(force = false): Promise<void> {
-  if (!force && readCookie(XSRF_COOKIE)) return Promise.resolve()
+export function ensureCsrfCookie(force = false): Promise<void> {
+  if (!force && readXsrfToken()) return Promise.resolve()
 
-  csrfRequest ??= fetch(CSRF_URL, { credentials: 'include', headers: { Accept: 'application/json' } })
+  csrfRequest ??= fetch(CSRF_URL, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
     .then(() => undefined)
     .finally(() => {
       csrfRequest = null
@@ -72,12 +73,12 @@ export async function api<T>(path: string, { query, body, headers, blogHtmlField
 
   const send = async () => {
     if (mutating) await ensureCsrfCookie()
-    const xsrf = mutating ? readCookie(XSRF_COOKIE) : null
+    const xsrf = mutating ? readXsrfToken() : null
 
     return fetch(url, {
       ...init,
-      // Sends the HttpOnly session cookie; CORS on the API only allows our own origins.
-      credentials: 'include',
+      // Same origin, so the HttpOnly session cookie is sent along.
+      credentials: 'same-origin',
       headers: {
         Accept: 'application/json',
         'X-Requested-With': 'XMLHttpRequest',

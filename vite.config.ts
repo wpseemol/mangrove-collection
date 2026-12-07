@@ -24,7 +24,7 @@ export default defineConfig({
   },
   server: {
     watch: {
-      ignored: ['**/storage/framework/views/**', '**/frontend/**', '**/dashboard/**'],
+      ignored: ['**/storage/framework/views/**'],
     },
   },
 })

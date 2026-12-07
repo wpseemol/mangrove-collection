@@ -6,13 +6,15 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\AddressRequest;
 use App\Http\Resources\AddressResource;
 use App\Models\Address;
+use App\Services\AccountService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
-use Illuminate\Support\Facades\DB;
 
 class AddressController extends Controller
 {
+    public function __construct(protected AccountService $account) {}
+
     public function index(Request $request): AnonymousResourceCollection
     {
         return AddressResource::collection(
@@ -22,17 +24,7 @@ class AddressController extends Controller
 
     public function store(AddressRequest $request): JsonResponse
     {
-        $user = $request->user();
-
-        $address = DB::transaction(function () use ($request, $user) {
-            $isDefault = $request->boolean('is_default') || ! $user->addresses()->exists();
-
-            if ($isDefault) {
-                $user->addresses()->update(['is_default' => false]);
-            }
-
-            return $user->addresses()->create([...$request->validated(), 'is_default' => $isDefault]);
-        });
+        $address = $this->account->createAddress($request->user(), $request->validated());
 
         return (new AddressResource($address))->response()->setStatusCode(201);
     }
@@ -44,27 +36,14 @@ class AddressController extends Controller
 
     public function update(AddressRequest $request, int $address): AddressResource
     {
-        $model = $this->find($request, $address);
-
-        DB::transaction(function () use ($request, $model) {
-            if ($request->boolean('is_default')) {
-                $request->user()->addresses()->whereKeyNot($model->id)->update(['is_default' => false]);
-            }
-
-            $model->update($request->validated());
-        });
+        $model = $this->account->updateAddress($request->user(), $this->find($request, $address), $request->validated());
 
         return new AddressResource($model);
     }
 
     public function destroy(Request $request, int $address): JsonResponse
     {
-        $model = $this->find($request, $address);
-        $model->delete();
-
-        if ($model->is_default) {
-            $request->user()->addresses()->latest()->first()?->update(['is_default' => true]);
-        }
+        $this->account->deleteAddress($request->user(), $this->find($request, $address));
 
         return response()->json(null, 204);
     }

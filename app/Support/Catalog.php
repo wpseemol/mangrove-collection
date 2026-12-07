@@ -19,8 +19,9 @@ final class Catalog
 
     /**
      * Published products matching storefront filters. Filters must already be validated.
+     * `offers` keeps featured products and products with a variant priced below its compare price.
      *
-     * @param  array{q?: ?string, category?: ?string, tag?: ?string, featured?: mixed, min_price?: mixed, max_price?: mixed, sort?: ?string}  $filters
+     * @param  array{q?: ?string, category?: ?string, tag?: ?string, featured?: mixed, offers?: mixed, min_price?: mixed, max_price?: mixed, sort?: ?string}  $filters
      * @return Builder<Product>
      */
     public static function productQuery(array $filters): Builder
@@ -43,6 +44,9 @@ final class Catalog
             ->when(filled($categories), fn (Builder $q) => $q->whereHas('category', fn (Builder $q) => $q->whereIn('slug', explode(',', $categories))))
             ->when(filled($tag), fn (Builder $q) => $q->whereJsonContains('tags', $tag))
             ->when(filter_var($filters['featured'] ?? false, FILTER_VALIDATE_BOOLEAN), fn (Builder $q) => $q->where('is_featured', true))
+            ->when(filter_var($filters['offers'] ?? false, FILTER_VALIDATE_BOOLEAN), fn (Builder $q) => $q->where(fn (Builder $q) => $q
+                ->where('is_featured', true)
+                ->orWhereHas('variants', fn (Builder $q) => $q->whereColumn('product_variants.compare_price', '>', 'product_variants.price'))))
             ->when(filled($minPrice), fn (Builder $q) => $q->whereHas('variants', fn (Builder $q) => $q->where('price', '>=', (float) $minPrice)))
             ->when(filled($maxPrice), fn (Builder $q) => $q->whereHas('variants', fn (Builder $q) => $q->where('price', '<=', (float) $maxPrice)))
             ->tap(fn (Builder $q) => match ($filters['sort'] ?? 'latest') {
@@ -58,7 +62,7 @@ final class Catalog
     }
 
     /**
-     * @param  array{q?: ?string, category?: ?string, tag?: ?string, featured?: mixed, min_price?: mixed, max_price?: mixed, sort?: ?string}  $filters
+     * @param  array{q?: ?string, category?: ?string, tag?: ?string, featured?: mixed, offers?: mixed, min_price?: mixed, max_price?: mixed, sort?: ?string}  $filters
      * @return array{data: list<array<string, mixed>>, meta: array{current_page: int, last_page: int, per_page: int, total: int, from: ?int, to: ?int}}
      */
     public static function products(array $filters = [], int $perPage = 20, int $page = 1): array

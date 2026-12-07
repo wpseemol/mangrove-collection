@@ -4,9 +4,8 @@ namespace App\Http\Requests\Auth;
 
 use App\Models\User;
 use App\Rules\SafeText;
+use App\Services\AuthService;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class LoginRequest extends FormRequest
@@ -35,22 +34,6 @@ class LoginRequest extends FormRequest
      */
     public function authenticate(): User
     {
-        $login = trim($this->string('login'));
-        $column = filter_var($login, FILTER_VALIDATE_EMAIL) ? 'email' : 'phone';
-
-        $user = User::query()->where($column, $column === 'email' ? strtolower($login) : $login)->first();
-
-        // Checked against a throwaway hash when there is no account, so a quick reply never reveals which emails and phones are registered.
-        $valid = Hash::check((string) $this->string('password'), $user?->password ?? Hash::make(Str::random(32)));
-
-        if (! $user || $user->password === null || ! $valid) {
-            throw ValidationException::withMessages(['login' => __('auth.failed')]);
-        }
-
-        if (! $user->is_active) {
-            throw ValidationException::withMessages(['login' => 'Your account has been deactivated.']);
-        }
-
-        return $user;
+        return app(AuthService::class)->findByCredentials((string) $this->string('login'), (string) $this->string('password'));
     }
 }

@@ -29,7 +29,7 @@
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
-        <env name="APP_URL" value="http://localhost:8080"/>
+        <env name="APP_URL" value="http://localhost:8000"/>
         <env name="SESSION_DOMAIN" value="null"/>
         <env name="SESSION_SECURE_COOKIE" value="false"/>
         <env name="PULSE_ENABLED" value="false"/>

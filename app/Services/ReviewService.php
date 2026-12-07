@@ -7,7 +7,9 @@ use App\Enums\ReviewStatus;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductReview;
+use App\Models\User;
 use App\Support\ReviewerIdentity;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -22,7 +24,95 @@ class ReviewService
 {
     public const MAX_IMAGES = 4;
 
+    public const SORTS = ['newest', 'highest', 'lowest'];
+
+    public const CHECK_MESSAGES = [
+        'can_review' => 'Thanks for shopping with us! Share your experience with this product.',
+        'already_reviewed' => 'You have already reviewed this product. You can edit or delete your review below.',
+        'not_delivered' => 'Your order is on its way. You can review this product once it has been delivered.',
+        'no_order' => 'We could not find a delivered order for this product with that phone number or email. Only customers who received it can leave a review.',
+    ];
+
+    public const EXPIRED_MESSAGE = 'Your check has expired. Please confirm your phone number or email again.';
+
     public function __construct(private readonly ReviewImageService $images) {}
+
+    /**
+     * The identity behind a buyer check: the typed phone/email, else the signed-in account.
+     *
+     * @throws ValidationException
+     */
+    public function identityFor(?string $contact, ?User $user): ReviewerIdentity
+    {
+        if (filled($contact)) {
+            return ReviewerIdentity::fromContact($contact)
+                ?? throw ValidationException::withMessages(['contact' => 'Enter the mobile number (e.g. 01712345678) or email address you used when ordering.']);
+        }
+
+        if ($user) {
+            return ReviewerIdentity::fromUser($user);
+        }
+
+        throw ValidationException::withMessages(['contact' => 'Enter the mobile number or email address you used when ordering.']);
+    }
+
+    /**
+     * Buyer check result with the review token for eligible customers.
+     *
+     * @return array{status: string, eligible: bool, message: string, token: ?string, expires_in: ?int, reviewer_name: ?string, review: ?ProductReview}
+     */
+    public function verification(Product $product, ReviewerIdentity $identity): array
+    {
+        $check = $this->check($product, $identity);
+        $eligible = in_array($check['status'], ['can_review', 'already_reviewed'], true);
+
+        return [
+            'status' => $check['status'],
+            'eligible' => $eligible,
+            'message' => self::CHECK_MESSAGES[$check['status']],
+            'token' => $eligible ? $identity->toToken($product->id) : null,
+            'expires_in' => $eligible ? ReviewerIdentity::TOKEN_TTL_MINUTES * 60 : null,
+            'reviewer_name' => $check['order'] ? (new ProductReview(['reviewer_name' => $check['order']->customer_name]))->displayName() : null,
+            'review' => $check['review'],
+        ];
+    }
+
+    /**
+     * Published reviews of a product. Filters must already be validated.
+     *
+     * @param  array{rating?: mixed, with_photos?: bool, sort?: ?string}  $filters
+     * @return LengthAwarePaginator<int, ProductReview>
+     */
+    public function publishedReviews(Product $product, array $filters, int $perPage = 10, string $pageName = 'page', ?int $page = null): LengthAwarePaginator
+    {
+        return $product->reviews()->published()
+            ->when($filters['rating'] ?? null, fn (Builder $q, $rating) => $q->where('rating', (int) $rating))
+            ->when($filters['with_photos'] ?? false, fn (Builder $q) => $q->whereNotNull('images'))
+            ->tap(fn (Builder $q) => match ($filters['sort'] ?? 'newest') {
+                'highest' => $q->orderByDesc('rating'),
+                'lowest' => $q->orderBy('rating'),
+                default => null,
+            })
+            ->latest()
+            ->orderByDesc('id')
+            ->paginate($perPage, pageName: $pageName, page: $page);
+    }
+
+    /**
+     * @return array{average: float, count: int, breakdown: array<int, int>, with_photos: int}
+     */
+    public function summary(Product $product): array
+    {
+        $published = $product->reviews()->published();
+        $breakdown = (clone $published)->selectRaw('rating, COUNT(*) as total')->groupBy('rating')->pluck('total', 'rating');
+
+        return [
+            'average' => (float) $product->rating_avg,
+            'count' => (int) $product->rating_count,
+            'breakdown' => collect([5, 4, 3, 2, 1])->mapWithKeys(fn (int $star) => [$star => (int) ($breakdown[$star] ?? 0)])->all(),
+            'with_photos' => (clone $published)->whereNotNull('images')->count(),
+        ];
+    }
 
     /**
      * @return array{status: 'can_review'|'already_reviewed'|'not_delivered'|'no_order', order: ?Order, review: ?ProductReview}

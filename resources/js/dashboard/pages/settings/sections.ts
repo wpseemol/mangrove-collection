@@ -59,7 +59,7 @@ export const SECTIONS: SectionDef[] = [
   {
     id: 'general',
     title: 'Store',
-    description: 'Name, branding and the addresses of the storefront and dashboard.',
+    description: 'Store name and branding.',
     icon: Store,
     cards: [
       {
@@ -70,14 +70,6 @@ export const SECTIONS: SectionDef[] = [
           { key: 'site_tagline', label: 'Tagline', kind: 'text', max: 160, placeholder: 'From the heart of Sundarban' },
           { key: 'site_logo', label: 'Logo', kind: 'image', description: 'Square image, at least 128×128. Leave empty to use the default logo.' },
           { key: 'site_favicon', label: 'Favicon', kind: 'image', description: 'Square PNG, 64×64 or larger.' },
-        ],
-      },
-      {
-        title: 'Addresses',
-        description: 'Used in password-reset emails and links between the two apps.',
-        fields: [
-          { key: 'storefront_url', label: 'Storefront URL', kind: 'url', required: true, placeholder: 'https://mangrove-collection.com' },
-          { key: 'dashboard_url', label: 'Dashboard URL', kind: 'url', required: true, placeholder: 'https://dashboard.mangrove-collection.com' },
         ],
       },
     ],
@@ -288,7 +280,7 @@ export const SECTIONS: SectionDef[] = [
           { key: 'google_login_enabled', label: 'Enable "Continue with Google"', kind: 'switch', wide: true },
           { key: 'google_client_id', label: 'Client ID', kind: 'text', max: 255, wide: true, placeholder: '1234-abc.apps.googleusercontent.com' },
           { key: 'google_client_secret', label: 'Client secret', kind: 'secret', wide: true },
-          { key: 'google_redirect_uri', label: 'Redirect URI', kind: 'url', wide: true, placeholder: 'https://mangrove-collection.com/login/' },
+          { key: 'google_redirect_uri', label: 'Redirect URI', kind: 'url', wide: true, placeholder: 'https://mangrove-collection.com/login' },
         ],
       },
     ],

@@ -43,7 +43,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { api, errorMessage } from '@/lib/api'
-import { STOREFRONT_URL } from '@/lib/config'
+import { storefrontProductUrl } from '@/lib/config'
 import { formatDate, formatNumber, formatPrice } from '@/lib/format'
 import { useCategories } from '@/lib/queries'
 import type { Paginated, Product } from '@/lib/types'
@@ -322,7 +322,7 @@ export function ProductsPage() {
                           </DropdownMenuItem>
                           {product.status === 'published' && (
                             <DropdownMenuItem asChild>
-                              <a href={`${STOREFRONT_URL}/product?slug=${encodeURIComponent(product.slug)}`} target="_blank" rel="noreferrer">
+                              <a href={storefrontProductUrl(product.slug)} target="_blank" rel="noreferrer">
                                 <ExternalLink /> View in store
                               </a>
                             </DropdownMenuItem>

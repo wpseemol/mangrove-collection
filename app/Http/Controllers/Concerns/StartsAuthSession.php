@@ -4,9 +4,9 @@ namespace App\Http\Controllers\Concerns;
 
 use App\Http\Resources\UserResource;
 use App\Models\User;
+use App\Services\AuthService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -32,23 +32,13 @@ trait StartsAuthSession
     {
         $this->ensureBrowserSession($request);
 
-        Auth::guard('web')->login($user, $remember);
-
-        // New session id + CSRF token: prevents session fixation.
-        $request->session()->regenerate();
-
-        $user->forceFill(['last_login_at' => now()])->save();
+        app(AuthService::class)->startSession($request, $user, $remember);
 
         return response()->json(['user' => new UserResource($user)], $status);
     }
 
     protected function endSession(Request $request): void
     {
-        Auth::guard('web')->logout();
-
-        if ($request->hasSession()) {
-            $request->session()->invalidate();
-            $request->session()->regenerateToken();
-        }
+        app(AuthService::class)->endSession($request);
     }
 }

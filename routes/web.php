@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Auth\GoogleController;
+use App\Http\Controllers\Auth\LogoutController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\SeoController;
 use App\Livewire\Pages;
@@ -57,6 +59,12 @@ Route::middleware('guest')->group(function () {
 // Reachable while signed in too: the link in the email works even if another account is open.
 Route::livewire('/reset-password', Pages\Auth\ResetPassword::class)->name('password.reset');
 
+Route::middleware(['guest', 'throttle:auth'])->group(function () {
+    Route::get('/auth/google/redirect', [GoogleController::class, 'redirect'])->name('auth.google.redirect');
+    Route::get('/auth/google/callback', [GoogleController::class, 'callback'])->name('auth.google.callback');
+});
+Route::post('/logout', LogoutController::class)->name('logout');
+
 Route::middleware(['auth', 'active'])->prefix('account')->group(function () {
     Route::livewire('/', Pages\Account\Overview::class)->name('account');
     Route::livewire('/orders', Pages\Account\Orders::class)->name('account.orders');
@@ -107,7 +115,11 @@ Route::get('/api-health', function () {
 // the symlink is missing or broken (shared hosts often block or break symlinks).
 Route::get('/storage/{path}', function (string $path) {
     $disk = Storage::disk('public');
-    abort_if(preg_match('#(^|/)\.#', $path) === 1 || ! $disk->fileExists($path), 404);
+    abort_if(preg_match('#(^|/)\.#', $path) === 1 || ! $disk->fileExists($path), response('Not Found', 404, ['Content-Type' => 'text/plain']));
 
     return response()->file($disk->path($path), ['Cache-Control' => 'public, max-age=31536000, immutable']);
 })->where('path', '.*')->name('storage.fallback');
+
+// Unknown URLs render errors/404 inside the web middleware, so the header sees the session
+// (cart, signed-in customer). Unknown /api/* paths still get a JSON 404 (see bootstrap/app.php).
+Route::fallback(fn (Request $request) => abort(404, "The route {$request->path()} could not be found."));

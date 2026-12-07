@@ -2,14 +2,12 @@
 
 namespace App\Http\Controllers\Api\V1\Auth;
 
-use App\Enums\UserRole;
 use App\Http\Controllers\Concerns\StartsAuthSession;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterRequest;
 use App\Http\Resources\UserResource;
-use App\Models\User;
-use App\Services\SettingsService;
+use App\Services\AuthService;
 use App\Support\UserSessions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -19,18 +17,15 @@ class AuthController extends Controller
 {
     use StartsAuthSession;
 
-    public const PASSWORD_LOGIN_OFF = 'Email and password sign-in is turned off. Please use another sign-in option.';
+    public const PASSWORD_LOGIN_OFF = AuthService::PASSWORD_LOGIN_OFF;
 
-    public function __construct(protected SettingsService $settings) {}
+    public function __construct(protected AuthService $auth) {}
 
     public function register(RegisterRequest $request): JsonResponse
     {
         $this->ensureBrowserSession($request);
 
-        $user = User::query()->create([
-            ...$request->safe()->only(['name', 'email', 'phone', 'password']),
-            'role' => UserRole::Customer,
-        ]);
+        $user = $this->auth->register($request->safe()->only(['name', 'email', 'phone', 'password']));
 
         return $this->startSession($request, $user, $request->boolean('remember'), 201);
     }
@@ -39,12 +34,8 @@ class AuthController extends Controller
     {
         $this->ensureBrowserSession($request);
 
-        $user = $request->authenticate();
-
         // Turns off email/password sign-in for customers only; staff keep it so the dashboard stays reachable.
-        if (! $user->isStaff() && ! $this->settings->get('password_login_enabled')) {
-            throw ValidationException::withMessages(['login' => self::PASSWORD_LOGIN_OFF]);
-        }
+        $user = $this->auth->attemptStorefrontLogin((string) $request->string('login'), (string) $request->string('password'));
 
         return $this->startSession($request, $user, $request->boolean('remember'));
     }

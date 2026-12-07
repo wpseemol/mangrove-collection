@@ -62,7 +62,7 @@ class GoogleAuthTest extends TestCase
             'google_login_enabled' => true,
             'google_client_id' => 'client-123',
             'google_client_secret' => 'secret-xyz',
-            'google_redirect_uri' => 'http://localhost:3000/auth/google/callback',
+            'google_redirect_uri' => 'http://localhost:8000/login',
         ]);
     }
 

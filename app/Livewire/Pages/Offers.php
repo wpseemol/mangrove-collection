@@ -3,14 +3,32 @@
 namespace App\Livewire\Pages;
 
 use App\Support\Seo;
-use Illuminate\Contracts\View\View;
-use Livewire\Component;
 
-class Offers extends Component
+/**
+ * The shop listing narrowed down to featured and discounted products.
+ */
+class Offers extends Shop
 {
-    public function render(): View
+    protected function title(): string
     {
-        return view('livewire.pages.offers')
-            ->layout('layouts::app', ['seo' => Seo::make('Offers')->noindex()]);
+        return "Today's offers";
+    }
+
+    protected function description(): string
+    {
+        return 'Featured products and special prices, hand-picked for you.';
+    }
+
+    protected function baseFilters(): array
+    {
+        return ['offers' => true];
+    }
+
+    protected function seo(): Seo
+    {
+        return Seo::make(
+            'Latest Offers & Deals',
+            "Today's offers on fresh Sundarbans fish, crab, prawn and pure honey. Save on featured products with home delivery all over Bangladesh.",
+        )->path($this->canonicalPath('/offers'));
     }
 }

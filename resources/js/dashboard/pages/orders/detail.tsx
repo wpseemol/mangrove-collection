@@ -26,7 +26,7 @@ import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { api, ApiError, errorMessage } from '@/lib/api'
-import { STOREFRONT_URL } from '@/lib/config'
+import { STOREFRONT_URL, storefrontProductUrl } from '@/lib/config'
 import { formatDate, formatPrice } from '@/lib/format'
 import {
   NEXT_STEP,
@@ -193,7 +193,7 @@ function ItemsCard({ order }: { order: Order }) {
             </span>
             <div className="min-w-0 flex-1">
               <a
-                href={`${STOREFRONT_URL}/product?slug=${encodeURIComponent(item.product_slug)}`}
+                href={storefrontProductUrl(item.product_slug)}
                 target="_blank"
                 rel="noreferrer"
                 className="line-clamp-1 text-sm font-medium hover:text-primary"
@@ -423,7 +423,7 @@ function CustomerCard({ order }: { order: Order }) {
         )}
         <p className="pt-1 text-xs text-muted-foreground">{order.user ? `Has an account (${order.user.email})` : 'Guest checkout'}</p>
         <a
-          href={`${STOREFRONT_URL}/track-order`}
+          href={`${STOREFRONT_URL}/track-order?number=${encodeURIComponent(order.order_number)}`}
           target="_blank"
           rel="noreferrer"
           className="inline-flex items-center gap-1 pt-1 text-xs text-muted-foreground hover:text-primary"

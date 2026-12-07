@@ -158,7 +158,7 @@ class ReviewTest extends TestCase
     public function test_browsers_may_send_the_review_token_header(): void
     {
         $preflight = $this->call('OPTIONS', "/api/v1/products/{$this->product->slug}/reviews", server: [
-            'HTTP_ORIGIN' => 'http://localhost:8080',
+            'HTTP_ORIGIN' => 'http://localhost:8000',
             'HTTP_ACCESS_CONTROL_REQUEST_METHOD' => 'POST',
             'HTTP_ACCESS_CONTROL_REQUEST_HEADERS' => 'x-review-token',
         ]);

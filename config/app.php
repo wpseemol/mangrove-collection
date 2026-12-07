@@ -1,5 +1,9 @@
 <?php
 
+use App\Support\Catalog;
+use App\Support\Format;
+use App\Support\Seo;
+use App\Support\Site;
 use Illuminate\Support\Facades\Facade;
 
 return [
@@ -135,10 +139,10 @@ return [
     */
 
     'aliases' => Facade::defaultAliases()->merge([
-        'Catalog' => App\Support\Catalog::class,
-        'Format' => App\Support\Format::class,
-        'Seo' => App\Support\Seo::class,
-        'Site' => App\Support\Site::class,
+        'Catalog' => Catalog::class,
+        'Format' => Format::class,
+        'Seo' => Seo::class,
+        'Site' => Site::class,
     ])->toArray(),
 
 ];

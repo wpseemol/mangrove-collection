@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Storefront;
 
 use App\Http\Controllers\Controller;
-use App\Models\NewsletterSubscriber;
+use App\Services\NewsletterService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -13,10 +13,10 @@ class NewsletterController extends Controller
      * Newsletter sign-up. The reply is the same whether the address is new, already subscribed or
      * coming back after unsubscribing, so the form can't be used to find out who is on the list.
      */
-    public function store(Request $request): JsonResponse
+    public function store(Request $request, NewsletterService $newsletter): JsonResponse
     {
         if (is_string($request->input('email'))) {
-            $request->merge(['email' => strtolower(trim($request->input('email')))]);
+            $request->merge(['email' => NewsletterService::normalizeEmail($request->input('email'))]);
         }
 
         $data = $request->validate([
@@ -24,16 +24,8 @@ class NewsletterController extends Controller
             'source' => ['nullable', 'string', 'max:50', 'alpha_dash'],
         ]);
 
-        $subscriber = NewsletterSubscriber::query()->firstOrNew(['email' => $data['email']]);
+        $newsletter->subscribe($data['email'], $data['source'] ?? null, $request->ip());
 
-        if ($subscriber->exists) {
-            $subscriber->fill(['status' => 'subscribed', 'unsubscribed_at' => null]);
-        } else {
-            $subscriber->fill(['source' => $data['source'] ?? null, 'ip_address' => $request->ip()]);
-        }
-
-        $subscriber->save();
-
-        return response()->json(['message' => "Thanks for subscribing! You'll be the first to hear about fresh arrivals and offers."]);
+        return response()->json(['message' => NewsletterService::SUCCESS_MESSAGE]);
     }
 }

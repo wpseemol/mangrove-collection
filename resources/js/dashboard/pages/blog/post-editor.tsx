@@ -272,7 +272,7 @@ function PostForm({ post }: { post?: BlogPost }) {
                 hint={slugLinked && draft.slug ? <span className="inline-flex items-center gap-1 text-xs text-muted-foreground"><Link2 className="size-3" /> From title</span> : <Optional />}
               >
                 <div className="flex items-center rounded-md border bg-muted/40 focus-within:ring-3 focus-within:ring-ring/30">
-                  <span className="hidden shrink-0 pl-3 text-sm text-muted-foreground sm:inline">{STOREFRONT_URL.replace(/^https?:\/\//, '')}/blog/post/?slug=</span>
+                  <span className="hidden shrink-0 pl-3 text-sm text-muted-foreground sm:inline">{STOREFRONT_URL.replace(/^https?:\/\//, '')}/blog/</span>
                   <Input
                     id="post-slug"
                     value={draft.slug}

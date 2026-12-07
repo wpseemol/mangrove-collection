@@ -2,24 +2,22 @@
 
 namespace App\Http\Requests\Auth;
 
-use App\Http\Controllers\Api\V1\Auth\AuthController;
 use App\Rules\PhoneNumber;
 use App\Rules\SafeText;
-use App\Services\SettingsService;
+use App\Services\AuthService;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rules\Password;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class RegisterRequest extends FormRequest
 {
-    public function authorize(SettingsService $settings): bool
+    public function authorize(AuthService $auth): bool
     {
-        return (bool) $settings->get('password_login_enabled');
+        return $auth->passwordLoginEnabled();
     }
 
     protected function failedAuthorization(): never
     {
-        throw new HttpException(403, AuthController::PASSWORD_LOGIN_OFF);
+        throw new HttpException(403, AuthService::PASSWORD_LOGIN_OFF);
     }
 
     /**
@@ -28,11 +26,23 @@ class RegisterRequest extends FormRequest
     public function rules(): array
     {
         return [
+            ...self::accountRules(),
+            'remember' => ['sometimes', 'boolean'],
+        ];
+    }
+
+    /**
+     * Shared with the storefront's Livewire register form.
+     *
+     * @return array<string, mixed>
+     */
+    public static function accountRules(): array
+    {
+        return [
             'name' => ['required', 'string', 'max:255', new SafeText],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:users,email'],
             'phone' => ['nullable', 'string', 'max:32', new PhoneNumber, 'unique:users,phone'],
-            'password' => ['required', 'string', 'max:128', 'confirmed', Password::min(8)],
-            'remember' => ['sometimes', 'boolean'],
+            'password' => AuthService::passwordRules(),
         ];
     }
 }

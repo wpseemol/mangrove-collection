@@ -1,0 +1,341 @@
+<?php
+
+namespace Tests\Feature\Storefront;
+
+use App\Enums\PaymentStatus;
+use App\Livewire\OrderPaymentPanel;
+use App\Livewire\Pages\Account\OrderDetail;
+use App\Livewire\Pages\Cart;
+use App\Livewire\Pages\Checkout;
+use App\Livewire\Pages\TrackOrder;
+use App\Models\Order;
+use App\Models\PaymentAccount;
+use App\Models\Product;
+use App\Models\ProductVariant;
+use App\Models\ShippingMethod;
+use App\Models\User;
+use App\Services\CartService;
+use App\Services\CheckoutService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class CheckoutFlowTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected ShippingMethod $shipping;
+
+    protected ProductVariant $variant;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Notification::fake();
+        $this->shipping = ShippingMethod::factory()->create(['title' => 'Inside Dhaka', 'price' => 80]);
+        $this->variant = Product::factory()->withVariant(250, 10)->create(['name' => 'Sundarbans Honey'])->variants->first();
+    }
+
+    public function test_cart_page_lists_items_and_updates_quantities(): void
+    {
+        $cart = app(CartService::class);
+        $cart->add($this->variant->id, 2);
+
+        $this->get('/cart')
+            ->assertOk()
+            ->assertSee('Shopping cart')
+            ->assertSee('You have 2 items in your cart.')
+            ->assertSee('Sundarbans Honey')
+            ->assertSee('<meta name="robots" content="noindex', false);
+
+        Livewire::test(Cart::class)
+            ->set("quantities.{$this->variant->id}", 4)
+            ->assertDispatched('cart-updated', count: 4, subtotal: '1,000.00 ৳')
+            ->assertSee('You have 4 items in your cart.')
+            ->call('remove', $this->variant->id)
+            ->assertDispatched('cart-updated', count: 0)
+            ->assertSee('Your cart is empty');
+
+        $this->assertTrue($cart->isEmpty());
+    }
+
+    public function test_cart_refresh_drops_unavailable_items_and_tells_the_customer(): void
+    {
+        $cart = app(CartService::class);
+        $cart->add($this->variant->id);
+        $gone = Product::factory()->withVariant(100, 5)->create(['name' => 'Golda Prawn'])->variants->first();
+        $cart->add($gone->id);
+        $gone->product->update(['status' => 'draft']);
+
+        Livewire::test(Cart::class)
+            ->assertDispatched('toast', description: 'Golda Prawn')
+            ->assertDispatched('cart-updated', count: 1)
+            ->assertDontSee('Golda Prawn')
+            ->call('clear')
+            ->assertSee('Your cart is empty');
+    }
+
+    public function test_checkout_with_an_empty_cart_shows_the_empty_state(): void
+    {
+        $this->get('/checkout')
+            ->assertOk()
+            ->assertSee('Your cart is empty')
+            ->assertSee('Add some products before checking out.');
+    }
+
+    public function test_checkout_validates_the_address_and_keeps_the_cart(): void
+    {
+        app(CartService::class)->add($this->variant->id);
+
+        Livewire::test(Checkout::class)
+            ->set('address.phone', 'not a phone')
+            ->call('placeOrder')
+            ->assertHasErrors(['address.name', 'address.phone', 'address.full_address'])
+            ->assertDispatched('toast', message: 'Please fix the highlighted fields.');
+
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertFalse(app(CartService::class)->isEmpty());
+    }
+
+    public function test_guest_places_an_order_which_clears_the_cart_and_shows_on_the_success_page(): void
+    {
+        app(CartService::class)->add($this->variant->id, 2);
+
+        $this->get('/checkout')->assertOk()->assertSee('Inside Dhaka')->assertSee('580.00 ৳');
+
+        Livewire::test(Checkout::class)
+            ->assertSet('addressChoice', Checkout::NEW_ADDRESS)
+            ->set('address.name', 'Rahim Uddin')
+            ->set('address.phone', '01700000000')
+            ->set('address.full_address', 'House 1, Road 2, Dhanmondi')
+            ->set('note', 'Call before delivery')
+            ->call('placeOrder')
+            ->assertHasNoErrors()
+            ->assertDispatched('cart-updated', count: 0)
+            ->assertRedirect(route('order-success', ['number' => Order::query()->value('order_number')]));
+
+        $order = Order::query()->sole();
+        $this->assertSame('580.00', $order->total);
+        $this->assertNull($order->user_id);
+        $this->assertSame('Call before delivery', $order->customer_note);
+        $this->assertSame(8, $this->variant->fresh()->stock);
+        $this->assertTrue(app(CartService::class)->isEmpty());
+
+        $this->get(route('order-success', ['number' => $order->order_number]))
+            ->assertOk()
+            ->assertSee('Thank you for your order!')
+            ->assertSee($order->order_number)
+            ->assertSee('We will call you shortly to confirm it.')
+            ->assertSee('House 1, Road 2, Dhanmondi')
+            ->assertSee(route('track-order', ['number' => $order->order_number]), false);
+
+        $this->get(route('order-success', ['number' => 'MC000000OTHER']))
+            ->assertOk()
+            ->assertDontSee('House 1, Road 2, Dhanmondi');
+    }
+
+    public function test_signed_in_customer_is_prefilled_and_can_check_out_with_a_saved_address(): void
+    {
+        $user = User::factory()->create(['name' => 'Karim', 'phone' => '01811111111']);
+        $saved = $user->addresses()->create([
+            'name' => 'Karim', 'phone' => '01811111111', 'full_address' => 'Saved Street 9', 'is_default' => true,
+        ]);
+        app(CartService::class)->add($this->variant->id);
+
+        Livewire::actingAs($user)->test(Checkout::class)
+            ->assertSet('address.name', 'Karim')
+            ->assertSet('address.phone', '01811111111')
+            ->assertSet('addressChoice', (string) $saved->id)
+            ->call('placeOrder')
+            ->assertHasNoErrors();
+
+        $order = Order::query()->sole();
+        $this->assertSame($user->id, $order->user_id);
+        $this->assertSame('Saved Street 9', $order->shipping_address['full_address']);
+
+        $this->actingAs($user)
+            ->get(route('order-success', ['number' => $order->order_number]))
+            ->assertSee(route('account.orders.show', ['orderNumber' => $order->order_number]), false);
+    }
+
+    public function test_signed_in_customer_can_save_a_new_address(): void
+    {
+        $user = User::factory()->create();
+        app(CartService::class)->add($this->variant->id);
+
+        Livewire::actingAs($user)->test(Checkout::class)
+            ->set('address.phone', '01811111111')
+            ->set('address.full_address', 'New Road 1')
+            ->call('placeOrder')
+            ->assertHasNoErrors();
+
+        $this->assertSame('New Road 1', $user->addresses()->sole()->full_address);
+    }
+
+    public function test_wallet_checkout_needs_payment_details_and_records_the_payment(): void
+    {
+        $account = PaymentAccount::factory()->create(['account_number' => '01711111111']);
+        app(CartService::class)->add($this->variant->id);
+
+        $component = Livewire::test(Checkout::class)
+            ->set('payment', 'bkash')
+            ->assertSee('01711-111111')
+            ->assertSet('wallet.account_id', $account->id)
+            ->set('address.name', 'Rahim')
+            ->set('address.phone', '01700000000')
+            ->set('address.full_address', 'House 1')
+            ->call('placeOrder')
+            ->assertHasErrors(['transaction_id', 'payment_sender_number'])
+            ->assertDispatched('toast', message: 'Please enter your payment details.');
+
+        $this->assertDatabaseCount('orders', 0);
+
+        $component
+            ->set('wallet.transaction_id', '9ab7cd6e5f')
+            ->set('wallet.sender_number', '01822222222')
+            ->call('placeOrder')
+            ->assertHasNoErrors();
+
+        $order = Order::query()->with('latestPayment')->sole();
+        $this->assertSame(PaymentStatus::Verifying, $order->payment_status);
+        $this->assertSame('9AB7CD6E5F', $order->latestPayment->transaction_id);
+
+        $this->get(route('order-success', ['number' => $order->order_number]))
+            ->assertSee('We are verifying your bKash payment');
+    }
+
+    public function test_out_of_stock_items_are_reported_at_checkout(): void
+    {
+        app(CartService::class)->add($this->variant->id, 3);
+
+        $component = Livewire::test(Checkout::class);
+        $this->variant->update(['stock' => 2]);
+
+        $component
+            ->set('address.name', 'Rahim')
+            ->set('address.phone', '01700000000')
+            ->set('address.full_address', 'House 1')
+            ->call('placeOrder')
+            ->assertSee('Only 2 unit(s) of Sundarbans Honey');
+
+        $this->assertDatabaseCount('orders', 0);
+    }
+
+    public function test_guests_track_an_order_by_number_and_phone(): void
+    {
+        $order = $this->placeOrder();
+
+        $this->get(route('track-order', ['number' => $order->order_number]))
+            ->assertOk()
+            ->assertSee('Track your order');
+
+        Livewire::withQueryParams(['number' => $order->order_number])
+            ->test(TrackOrder::class)
+            ->assertSet('orderNumber', $order->order_number);
+
+        Livewire::test(TrackOrder::class)
+            ->set('orderNumber', $order->order_number)
+            ->set('phone', '01999999999')
+            ->call('track')
+            ->assertSee("We couldn't find an order with that number and phone.")
+            ->set('phone', '01700000000')
+            ->call('track')
+            ->assertSet('trackedOrderId', $order->id)
+            ->assertSee('Placed on')
+            ->assertSee('Sundarbans Honey');
+
+        Livewire::test(TrackOrder::class)
+            ->set('orderNumber', '<script>')
+            ->set('phone', 'abc')
+            ->call('track')
+            ->assertHasErrors(['orderNumber', 'phone']);
+    }
+
+    public function test_tracking_is_rate_limited(): void
+    {
+        $component = Livewire::test(TrackOrder::class)->set('orderNumber', 'MC1')->set('phone', '01700000000');
+
+        foreach (range(1, 20) as $attempt) {
+            $component->call('track');
+        }
+
+        $component->call('track')->assertSee('Too Many Attempts.');
+    }
+
+    public function test_order_detail_is_only_visible_to_its_owner(): void
+    {
+        $owner = User::factory()->create();
+        $order = $this->placeOrder($owner);
+
+        $this->get(route('account.orders.show', $order->order_number))->assertRedirect(route('login'));
+
+        $this->actingAs(User::factory()->create())
+            ->get(route('account.orders.show', $order->order_number))
+            ->assertNotFound();
+
+        $this->actingAs($owner)
+            ->get(route('account.orders.show', $order->order_number))
+            ->assertOk()
+            ->assertSee($order->order_number)
+            ->assertSee('Back to orders')
+            ->assertSee('Cancel order')
+            ->assertSee('<meta name="robots" content="noindex', false);
+
+        Livewire::actingAs($owner)->test(OrderDetail::class, ['orderNumber' => $order->order_number])
+            ->call('cancel')
+            ->assertDispatched('toast', message: 'Your order has been cancelled.')
+            ->assertSee('This order has been cancelled.');
+
+        $this->assertSame('cancelled', $order->fresh()->status->value);
+        $this->assertSame(10, $this->variant->fresh()->stock);
+    }
+
+    public function test_guest_submits_a_wallet_payment_from_the_tracking_page(): void
+    {
+        $account = PaymentAccount::factory()->create();
+        $order = $this->placeOrder();
+        $order->forceFill(['payment_method' => 'bkash', 'payment_status' => PaymentStatus::Failed])->save();
+
+        Livewire::test(OrderPaymentPanel::class, ['orderNumber' => $order->order_number, 'phone' => '01700000000'])
+            ->assertSee('Complete your payment')
+            ->call('submit')
+            ->assertHasErrors(['transaction_id', 'payment_sender_number'])
+            ->set('wallet.transaction_id', 'TRX123456')
+            ->set('wallet.sender_number', '01811111111')
+            ->call('submit')
+            ->assertHasNoErrors()
+            ->assertDispatched('order-updated')
+            ->assertDispatched('toast', message: 'Thanks! We will verify your payment shortly.');
+
+        $order->refresh()->load('latestPayment');
+        $this->assertSame(PaymentStatus::Verifying, $order->payment_status);
+        $this->assertSame($account->id, $order->latestPayment->payment_account_id);
+        $this->assertSame('TRX123456', $order->latestPayment->transaction_id);
+    }
+
+    public function test_payment_panel_requires_the_order_phone_or_owner(): void
+    {
+        PaymentAccount::factory()->create();
+        $order = $this->placeOrder();
+        $order->forceFill(['payment_method' => 'bkash'])->save();
+
+        Livewire::test(OrderPaymentPanel::class, ['orderNumber' => $order->order_number, 'phone' => '01999999999'])
+            ->assertStatus(404);
+
+        Livewire::actingAs(User::factory()->create())
+            ->test(OrderPaymentPanel::class, ['orderNumber' => $order->order_number])
+            ->assertStatus(404);
+    }
+
+    protected function placeOrder(?User $user = null): Order
+    {
+        return app(CheckoutService::class)->place([
+            'items' => [['variant_id' => $this->variant->id, 'quantity' => 1]],
+            'shipping_method_id' => $this->shipping->id,
+            'payment_method' => 'cod',
+            'address' => ['name' => 'Rahim Uddin', 'phone' => '01700000000', 'full_address' => 'House 1'],
+        ], $user);
+    }
+}

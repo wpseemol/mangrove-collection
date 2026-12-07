@@ -1,6 +1,8 @@
-import { ApiError } from '@/lib/api'
+import { ApiError, ensureCsrfCookie, readXsrfToken } from '@/lib/api'
 import { API_URL } from '@/lib/config'
 import type { Media } from '@/lib/types'
+import { store } from '@/stores'
+import { clearUser } from '@/stores/auth'
 
 export const ACCEPTED_IMAGES = 'image/jpeg,image/png,image/webp,image/gif'
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024
@@ -8,25 +10,15 @@ export const MAX_IMAGE_BYTES = 5 * 1024 * 1024
 export const ACCEPTED_VIDEOS = 'video/mp4,video/webm'
 export const MAX_VIDEO_MB = 100
 
-function readCookie(name: string): string | null {
-  const match = document.cookie.split('; ').find((part) => part.startsWith(`${name}=`))
-  return match ? decodeURIComponent(match.slice(name.length + 1)) : null
-}
+async function postForm<T>(path: string, form: FormData, onProgress?: (fraction: number) => void, signal?: AbortSignal, retried = false): Promise<T> {
+  await ensureCsrfCookie(retried)
 
-async function ensureCsrf(): Promise<void> {
-  if (!readCookie('XSRF-TOKEN')) {
-    await fetch(`${new URL(API_URL).origin}/sanctum/csrf-cookie`, { credentials: 'include' })
-  }
-}
-
-function postForm<T>(path: string, form: FormData, onProgress?: (fraction: number) => void, signal?: AbortSignal): Promise<T> {
-  return new Promise((resolve, reject) => {
+  return new Promise<T>((resolve, reject) => {
     const xhr = new XMLHttpRequest()
     xhr.open('POST', `${API_URL}${path}`)
-    xhr.withCredentials = true
     xhr.setRequestHeader('Accept', 'application/json')
     xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest')
-    const xsrf = readCookie('XSRF-TOKEN')
+    const xsrf = readXsrfToken()
     if (xsrf) xhr.setRequestHeader('X-XSRF-TOKEN', xsrf)
 
     if (onProgress) {
@@ -35,6 +27,13 @@ function postForm<T>(path: string, form: FormData, onProgress?: (fraction: numbe
     xhr.onerror = () => reject(new Error('The upload failed. Check your connection and try again.'))
     xhr.onabort = () => reject(new DOMException('Upload cancelled', 'AbortError'))
     xhr.onload = () => {
+      // 419 = CSRF token expired (e.g. the session timed out): refresh it and retry once.
+      if (xhr.status === 419 && !retried) {
+        resolve(postForm<T>(path, form, onProgress, signal, true))
+        return
+      }
+      if (xhr.status === 401) store.dispatch(clearUser())
+
       let payload: { data?: T; message?: string; errors?: Record<string, string[]> } = {}
       try {
         payload = JSON.parse(xhr.responseText)
@@ -58,7 +57,6 @@ export async function uploadImages(files: File[], onProgress?: (fraction: number
   const tooLarge = files.find((file) => file.size > MAX_IMAGE_BYTES)
   if (tooLarge) throw new Error(`${tooLarge.name} is larger than 5 MB.`)
 
-  await ensureCsrf()
   const form = new FormData()
   for (const file of files) form.append('files[]', file)
 
@@ -70,7 +68,6 @@ export async function uploadVideo(file: File, onProgress: (fraction: number) => 
   if (!ACCEPTED_VIDEOS.split(',').includes(file.type)) throw new Error(`${file.name} is not an MP4 or WebM video.`)
   if (file.size > MAX_VIDEO_MB * 1024 * 1024) throw new Error(`${file.name} is larger than ${MAX_VIDEO_MB} MB.`)
 
-  await ensureCsrf()
   const form = new FormData()
   form.append('file', file)
 

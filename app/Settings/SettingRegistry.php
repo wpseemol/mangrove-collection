@@ -45,8 +45,6 @@ final class SettingRegistry
                     'rules' => ['array:'.implode(',', self::SOCIAL_NETWORKS)],
                     'each' => ['nullable', 'string', 'max:2048', new SafeUrl],
                 ],
-                'storefront_url' => ['type' => 'url', 'public' => true, 'default' => 'https://mangrove-collection.com'],
-                'dashboard_url' => ['type' => 'url', 'public' => false, 'default' => 'https://dashboard.mangrove-collection.com'],
             ],
 
             // Floating chat button shown on every storefront page, plus the contact page and footer links.

@@ -40,7 +40,9 @@ class OrderPlaced extends Notification
         return $message
             ->line("Shipping: {$order->currency} ".number_format((float) $order->shipping_cost, 2))
             ->line("**Total: {$order->currency} ".number_format((float) $order->total, 2).'**')
-            ->action('View your orders', rtrim((string) $settings->get('storefront_url'), '/').'/account/orders')
+            ->action('View your order', $order->user_id
+                ? route('account.orders.show', $order->order_number)
+                : route('track-order', ['number' => $order->order_number]))
             ->salutation('— '.$settings->get('site_name'));
     }
 }

@@ -18,7 +18,17 @@ class AddressRequest extends FormRequest
      */
     public function rules(): array
     {
-        $required = $this->isMethod('POST') ? 'required' : 'sometimes';
+        return self::fieldRules(creating: $this->isMethod('POST'));
+    }
+
+    /**
+     * Also used by the storefront's Livewire address book.
+     *
+     * @return array<string, mixed>
+     */
+    public static function fieldRules(bool $creating = true): array
+    {
+        $required = $creating ? 'required' : 'sometimes';
 
         return [
             'label' => ['nullable', 'string', 'max:50', new SafeText],

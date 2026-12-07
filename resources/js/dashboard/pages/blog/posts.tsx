@@ -35,14 +35,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { api, errorMessage } from '@/lib/api'
-import { BLOG_STATUS_LABELS, readBlogView, saveBlogView, storefrontPostUrl, type BlogView } from '@/lib/blog'
+import { BLOG_STATUS_LABELS, storefrontPostUrl, type BlogView } from '@/lib/blog'
 import { formatDate, formatNumber } from '@/lib/format'
 import { blogCategoriesQueryKey, blogPostsQueryKey, useBlogCategories } from '@/lib/queries'
 import { TONES } from '@/lib/tones'
 import { isAdmin, type BlogPost, type BlogPostList, type BlogStatus } from '@/lib/types'
 import { cn } from '@/lib/utils'
-import { useAppSelector } from '@/stores/hooks'
+import { useAppDispatch, useAppSelector } from '@/stores/hooks'
 import { selectUser } from '@/stores/auth'
+import { selectBlogView, setBlogView } from '@/stores/ui'
 
 type Tab = 'all' | BlogStatus
 const TABS: Tab[] = ['all', 'published', 'draft']
@@ -151,7 +152,8 @@ export function BlogPostsPage() {
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const { data: categories } = useBlogCategories()
-  const [view, setView] = useState<BlogView>(readBlogView)
+  const dispatch = useAppDispatch()
+  const view = useAppSelector(selectBlogView)
   const [deleting, setDeleting] = useState<BlogPost | null>(null)
   const admin = isAdmin(useAppSelector(selectUser))
 
@@ -207,10 +209,7 @@ export function BlogPostsPage() {
     onError: (e) => toast.error(errorMessage(e)),
   })
 
-  const changeView = (next: BlogView) => {
-    setView(next)
-    saveBlogView(next)
-  }
+  const changeView = (next: BlogView) => dispatch(setBlogView(next))
 
   const posts = data?.data ?? []
   const meta = data?.meta

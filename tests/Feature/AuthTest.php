@@ -201,14 +201,17 @@ class AuthTest extends TestCase
     {
         Notification::fake();
         $user = User::factory()->create(['email' => 'reset@example.com']);
+        $staff = User::factory()->manager()->create(['email' => 'staff@example.com']);
 
         $this->postJson('/api/v1/auth/forgot-password', ['email' => 'reset@example.com'])->assertOk();
+        $this->postJson('/api/v1/auth/forgot-password', ['email' => 'staff@example.com'])->assertOk();
         $this->postJson('/api/v1/auth/forgot-password', ['email' => 'nobody@example.com'])->assertOk();
 
         Notification::assertSentTo($user, ResetPassword::class, function (ResetPassword $notification) use ($user) {
-            $url = $notification->toMail($user)->actionUrl;
-
-            return str_starts_with($url, 'https://mangrove-collection.com/reset-password/?token=');
+            return str_starts_with($notification->toMail($user)->actionUrl, 'http://localhost:8000/reset-password?');
+        });
+        Notification::assertSentTo($staff, ResetPassword::class, function (ResetPassword $notification) use ($staff) {
+            return str_starts_with($notification->toMail($staff)->actionUrl, 'http://localhost:8000/dashboard/reset-password?');
         });
     }
 

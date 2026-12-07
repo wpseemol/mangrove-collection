@@ -145,6 +145,26 @@ class BlogVideo
         return null;
     }
 
+    /**
+     * How the storefront plays a link: a provider iframe rebuilt from the parsed id, or `<video>` for our own uploads.
+     *
+     * @return array{kind: 'iframe', src: string, title: string}|array{kind: 'file', src: string}|null
+     */
+    public static function source(string $url): ?array
+    {
+        $provider = self::detectProvider($url);
+
+        return match ($provider) {
+            null => null,
+            'upload' => ['kind' => 'file', 'src' => $url],
+            default => [
+                'kind' => 'iframe',
+                'src' => (string) self::embedUrl($provider, $url),
+                'title' => ['youtube' => 'YouTube video', 'vimeo' => 'Vimeo video', 'facebook' => 'Facebook video'][$provider],
+            ],
+        };
+    }
+
     public static function thumbnail(string $provider, string $url): ?string
     {
         $id = $provider === 'youtube' ? self::youtubeId($url) : null;

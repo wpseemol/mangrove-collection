@@ -23,7 +23,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { api, errorMessage } from '@/lib/api'
-import { STOREFRONT_URL } from '@/lib/config'
+import { storefrontProductUrl } from '@/lib/config'
 import { formatDate } from '@/lib/format'
 import { reviewsQueryKey } from '@/lib/queries'
 import { TONES } from '@/lib/tones'
@@ -179,7 +179,7 @@ export function ReviewsPage() {
                     <div className="min-w-0">
                       {review.product ? (
                         <a
-                          href={`${STOREFRONT_URL}/product?slug=${encodeURIComponent(review.product.slug)}#reviews`}
+                          href={`${storefrontProductUrl(review.product.slug)}#reviews`}
                           target="_blank"
                           rel="noreferrer"
                           className="line-clamp-2 text-sm font-medium hover:text-primary"

@@ -28,6 +28,8 @@ import { subscribersQueryKey } from '@/lib/queries'
 import { TONES } from '@/lib/tones'
 import type { NewsletterSubscriber, SubscriberList, SubscriberStatus } from '@/lib/types'
 import { cn } from '@/lib/utils'
+import { store } from '@/stores'
+import { clearUser } from '@/stores/auth'
 
 const TABS = [
   { value: 'all', label: 'All' },
@@ -100,7 +102,8 @@ export function SubscribersPage() {
       if (q) url.searchParams.set('q', q)
       if (status) url.searchParams.set('status', status)
 
-      const response = await fetch(url, { credentials: 'include', headers: { Accept: 'text/csv', 'X-Requested-With': 'XMLHttpRequest' } })
+      const response = await fetch(url, { credentials: 'same-origin', headers: { Accept: 'text/csv', 'X-Requested-With': 'XMLHttpRequest' } })
+      if (response.status === 401) store.dispatch(clearUser())
       if (!response.ok) throw new Error(response.status === 403 ? "You don't have access to export subscribers." : 'Export failed. Please try again.')
 
       const name = /filename="?([^";]+)"?/.exec(response.headers.get('Content-Disposition') ?? '')?.[1] ?? 'newsletter-subscribers.csv'
