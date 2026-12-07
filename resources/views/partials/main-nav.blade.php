@@ -11,7 +11,7 @@
     ];
 @endphp
 
-<nav aria-label="Main" class="hidden border-b bg-card md:block">
+<nav aria-label="Main" class="relative z-10 hidden border-b bg-card md:block">
     <div class="container flex h-12 items-center gap-8">
         <div
             class="relative"

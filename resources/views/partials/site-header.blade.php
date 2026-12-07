@@ -17,7 +17,7 @@
     ];
 @endphp
 
-<header class="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85">
+<header class="relative z-20 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85">
     {{-- `relative` anchors the full-width search results panel. --}}
     <div class="container relative flex h-16 items-center gap-2 md:h-[72px] md:gap-3 lg:gap-8">
         <x-ui.button variant="ghost" size="icon" class="-ml-2 md:hidden" aria-label="Open menu" x-on:click="menu = true" x-bind:aria-expanded="menu">

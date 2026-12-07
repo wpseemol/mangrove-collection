@@ -4,7 +4,7 @@
  *   node scripts/build-category-icons.mjs
  *
  * Reads Lucide's SVG drawing data from `dashboard/node_modules/lucide-react` and writes
- * `backend-api/resources/data/category-icons.json`. Only the elements in ALLOWED_TAGS and
+ * `resources/data/category-icons.json`. Only the elements in ALLOWED_TAGS and
  * attributes in ALLOWED_ATTRS are kept, so the clients can render icons without innerHTML.
  */
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -12,8 +12,8 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
-const iconDir = join(root, 'dashboard/node_modules/lucide-react/dist/esm/icons')
-const output = join(root, 'backend-api/resources/data/category-icons.json')
+const iconDir = join(root, 'node_modules/lucide-react/dist/esm/icons')
+const output = join(root, 'resources/data/category-icons.json')
 
 const MAX_ICONS = 350
 const ALLOWED_TAGS = new Set(['path', 'circle', 'rect', 'line', 'polyline', 'polygon', 'ellipse'])

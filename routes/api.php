@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
-| Mangrove Collection REST API — https://api.mangrove-collection.com/v1
+| Mangrove Collection REST API — served under /api/v1 (same origin as the storefront and dashboard)
 |--------------------------------------------------------------------------
 */
 
