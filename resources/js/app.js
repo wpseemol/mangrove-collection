@@ -7,6 +7,7 @@ import productDetail from './storefront/product-detail'
 import productGallery from './storefront/product-gallery'
 import productSlider from './storefront/product-slider'
 import searchBox from './storefront/search-box'
+import stickyHeader from './storefront/sticky-header'
 import toaster, { toast } from './storefront/toaster'
 
 window.toast = toast
@@ -18,6 +19,7 @@ Alpine.data('productDetail', productDetail)
 Alpine.data('productGallery', productGallery)
 Alpine.data('productSlider', productSlider)
 Alpine.data('searchBox', searchBox)
+Alpine.data('stickyHeader', stickyHeader)
 Alpine.store('toasts', toaster)
 
 Livewire.start()

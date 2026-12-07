@@ -35,7 +35,13 @@
     </div>
 </div>
 
-<header class="sticky top-0 z-40 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85" x-data="{ menu: false }">
+<header
+    class="sticky top-0 z-40 border-b bg-background/95 backdrop-blur transition-transform duration-300 ease-out motion-reduce:transition-none supports-[backdrop-filter]:bg-background/85"
+    x-data="stickyHeader"
+    x-bind:class="{ '-translate-y-full': hidden }"
+    x-on:scroll.window.passive="onScroll()"
+    x-on:focusin="reveal()"
+>
     {{-- `relative` anchors the full-width search results panel. --}}
     <div class="container relative flex h-16 items-center gap-2 md:h-[72px] md:gap-3 lg:gap-8">
         <x-ui.button variant="ghost" size="icon" class="-ml-2 md:hidden" aria-label="Open menu" x-on:click="menu = true" x-bind:aria-expanded="menu">
