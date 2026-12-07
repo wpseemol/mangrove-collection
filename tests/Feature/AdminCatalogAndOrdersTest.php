@@ -29,7 +29,7 @@ class AdminCatalogAndOrdersTest extends TestCase
     {
         $category = Category::factory()->create();
 
-        $response = $this->postJson('/v1/admin/products', [
+        $response = $this->postJson('/api/v1/admin/products', [
             'category_id' => $category->id,
             'name' => 'Nakshi Kantha',
             'status' => 'published',
@@ -49,7 +49,7 @@ class AdminCatalogAndOrdersTest extends TestCase
         $productId = $response->json('data.id');
         $small = collect($response->json('data.variants'))->firstWhere('title', 'Small');
 
-        $this->putJson("/v1/admin/products/{$productId}", [
+        $this->putJson("/api/v1/admin/products/{$productId}", [
             'variants' => [
                 ['id' => $small['id'], 'title' => 'Small', 'price' => 1300, 'stock' => 4, 'sku' => 'NK-S'],
             ],
@@ -60,7 +60,7 @@ class AdminCatalogAndOrdersTest extends TestCase
             ->assertJsonPath('data.variants.0.is_default', true)
             ->assertJsonPath('data.price', 1300);
 
-        $this->getJson('/v1/products/nakshi-kantha')->assertOk();
+        $this->getJson('/api/v1/products/nakshi-kantha')->assertOk();
     }
 
     public function test_duplicate_sku_across_products_is_rejected(): void
@@ -68,7 +68,7 @@ class AdminCatalogAndOrdersTest extends TestCase
         $existing = Product::factory()->create();
         $existing->variants()->create(['title' => 'One', 'price' => 10, 'sku' => 'DUP-1', 'is_default' => true]);
 
-        $this->postJson('/v1/admin/products', [
+        $this->postJson('/api/v1/admin/products', [
             'category_id' => $existing->category_id,
             'name' => 'Another',
             'variants' => [['title' => 'One', 'price' => 10, 'sku' => 'DUP-1']],
@@ -79,11 +79,11 @@ class AdminCatalogAndOrdersTest extends TestCase
     {
         $product = Product::factory()->withVariant()->create();
 
-        $this->deleteJson("/v1/admin/products/{$product->id}")->assertNoContent();
+        $this->deleteJson("/api/v1/admin/products/{$product->id}")->assertNoContent();
         $this->assertSoftDeleted($product);
-        $this->getJson("/v1/products/{$product->slug}")->assertNotFound();
+        $this->getJson("/api/v1/products/{$product->slug}")->assertNotFound();
 
-        $this->postJson("/v1/admin/products/{$product->id}/restore")->assertOk();
+        $this->postJson("/api/v1/admin/products/{$product->id}/restore")->assertOk();
         $this->assertNotSoftDeleted($product);
     }
 
@@ -91,7 +91,7 @@ class AdminCatalogAndOrdersTest extends TestCase
     {
         $product = Product::factory()->withVariant()->create();
 
-        $this->deleteJson("/v1/admin/categories/{$product->category_id}")->assertStatus(409);
+        $this->deleteJson("/api/v1/admin/categories/{$product->category_id}")->assertStatus(409);
     }
 
     public function test_category_with_only_trashed_products_can_be_deleted_and_they_restore_into_a_new_one(): void
@@ -100,14 +100,14 @@ class AdminCatalogAndOrdersTest extends TestCase
         $product->delete();
         $oldCategory = $product->category;
 
-        $this->deleteJson("/v1/admin/categories/{$oldCategory->id}")->assertNoContent();
+        $this->deleteJson("/api/v1/admin/categories/{$oldCategory->id}")->assertNoContent();
         $this->assertModelMissing($oldCategory);
         $this->assertNull($product->fresh()->category_id);
 
-        $this->postJson("/v1/admin/products/{$product->id}/restore")->assertUnprocessable()->assertJsonValidationErrors('category_id');
+        $this->postJson("/api/v1/admin/products/{$product->id}/restore")->assertUnprocessable()->assertJsonValidationErrors('category_id');
 
         $category = Category::factory()->create();
-        $this->postJson("/v1/admin/products/{$product->id}/restore", ['category_id' => $category->id])
+        $this->postJson("/api/v1/admin/products/{$product->id}/restore", ['category_id' => $category->id])
             ->assertOk()
             ->assertJsonPath('data.category.id', $category->id);
         $this->assertNotSoftDeleted($product);
@@ -129,14 +129,14 @@ class AdminCatalogAndOrdersTest extends TestCase
         $second = $place();
         $this->assertSame(1, $variant->fresh()->stock);
 
-        $this->patchJson("/v1/admin/orders/{$first->id}", ['status' => 'cancelled'])
+        $this->patchJson("/api/v1/admin/orders/{$first->id}", ['status' => 'cancelled'])
             ->assertOk()
             ->assertJsonPath('data.status', 'cancelled');
         $this->assertSame(3, $variant->fresh()->stock);
 
-        $this->patchJson("/v1/admin/orders/{$first->id}", ['status' => 'processing'])->assertStatus(409);
+        $this->patchJson("/api/v1/admin/orders/{$first->id}", ['status' => 'processing'])->assertStatus(409);
 
-        $this->patchJson("/v1/admin/orders/{$second->id}", ['status' => 'delivered', 'admin_note' => 'Handed over'])
+        $this->patchJson("/api/v1/admin/orders/{$second->id}", ['status' => 'delivered', 'admin_note' => 'Handed over'])
             ->assertOk()
             ->assertJsonPath('data.payment_status', PaymentStatus::Paid->value)
             ->assertJsonPath('data.admin_note', 'Handed over');
@@ -144,7 +144,7 @@ class AdminCatalogAndOrdersTest extends TestCase
 
     public function test_dashboard_returns_stats(): void
     {
-        $this->getJson('/v1/admin/dashboard?days=7')
+        $this->getJson('/api/v1/admin/dashboard?days=7')
             ->assertOk()
             ->assertJsonStructure(['data' => ['totals', 'orders_by_status', 'sales_chart', 'low_stock', 'recent_orders']])
             ->assertJsonCount(7, 'data.sales_chart');
@@ -154,26 +154,26 @@ class AdminCatalogAndOrdersTest extends TestCase
     {
         Storage::fake('public');
 
-        $response = $this->postJson('/v1/admin/media', [
+        $response = $this->postJson('/api/v1/admin/media', [
             'file' => UploadedFile::fake()->image('banner.jpg', 1200, 600),
         ])->assertCreated();
 
         Storage::disk('public')->assertExists($response->json('data.0.path'));
 
-        $this->postJson('/v1/admin/media', [
+        $this->postJson('/api/v1/admin/media', [
             'file' => UploadedFile::fake()->create('evil.svg', 1, 'image/svg+xml'),
         ])->assertUnprocessable();
     }
 
     public function test_pages_can_be_upserted_and_read_publicly(): void
     {
-        $this->putJson('/v1/admin/pages/about', [
+        $this->putJson('/api/v1/admin/pages/about', [
             'title' => 'About Mangrove',
             'content' => '<p>Our story</p>',
             'sections' => [['id' => 'intro', 'title' => 'Intro', 'description' => 'Hello']],
         ])->assertCreated();
 
-        $this->getJson('/v1/pages/about')
+        $this->getJson('/api/v1/pages/about')
             ->assertOk()
             ->assertJsonPath('data.title', 'About Mangrove')
             ->assertJsonPath('data.sections.0.id', 'intro');

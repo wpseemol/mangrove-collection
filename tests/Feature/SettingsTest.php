@@ -31,7 +31,7 @@ class SettingsTest extends TestCase
             'sms_api_key' => 'sms-secret',
         ]);
 
-        $response = $this->getJson('/v1/settings')
+        $response = $this->getJson('/api/v1/settings')
             ->assertOk()
             ->assertJsonPath('data.facebook_pixel_id', '1234567890')
             ->assertJsonPath('data.site_name', 'Mangrove Collection');
@@ -47,7 +47,7 @@ class SettingsTest extends TestCase
     {
         Sanctum::actingAs(User::factory()->admin()->create());
 
-        $this->putJson('/v1/admin/settings', ['settings' => [
+        $this->putJson('/api/v1/admin/settings', ['settings' => [
             'site_name' => 'Mangrove',
             'mail_mailer' => 'smtp',
             'mail_host' => 'smtp.mailgun.org',
@@ -71,7 +71,7 @@ class SettingsTest extends TestCase
         $this->assertSame('shop@mangrove-collection.com', config('mail.from.address'));
 
         // Echoing the mask back must not overwrite the stored secret.
-        $this->putJson('/v1/admin/settings', ['settings' => ['mail_password' => SettingsService::SECRET_MASK]])->assertOk();
+        $this->putJson('/api/v1/admin/settings', ['settings' => ['mail_password' => SettingsService::SECRET_MASK]])->assertOk();
         $this->assertSame('p@ss', app(SettingsService::class)->get('mail_password'));
     }
 
@@ -79,7 +79,7 @@ class SettingsTest extends TestCase
     {
         Sanctum::actingAs(User::factory()->admin()->create());
 
-        $this->putJson('/v1/admin/settings', ['settings' => [
+        $this->putJson('/api/v1/admin/settings', ['settings' => [
             'not_a_setting' => 'x',
             'mail_port' => 'abc',
             'sms_driver' => 'carrier-pigeon',
@@ -90,7 +90,7 @@ class SettingsTest extends TestCase
 
     public function test_whatsapp_button_settings_are_public_and_editable(): void
     {
-        $this->getJson('/v1/settings')
+        $this->getJson('/api/v1/settings')
             ->assertOk()
             ->assertJsonPath('data.whatsapp_number', null)
             ->assertJsonPath('data.whatsapp_button_enabled', true)
@@ -98,7 +98,7 @@ class SettingsTest extends TestCase
 
         Sanctum::actingAs(User::factory()->admin()->create());
 
-        $this->putJson('/v1/admin/settings', ['settings' => [
+        $this->putJson('/api/v1/admin/settings', ['settings' => [
             'whatsapp_number' => '+880 1712-345678',
             'whatsapp_message' => 'Hi! I want to order honey.',
             'whatsapp_button_enabled' => false,
@@ -107,7 +107,7 @@ class SettingsTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.whatsapp.whatsapp_number.value', '+880 1712-345678');
 
-        $this->getJson('/v1/settings')
+        $this->getJson('/api/v1/settings')
             ->assertJsonPath('data.whatsapp_number', '+880 1712-345678')
             ->assertJsonPath('data.whatsapp_message', 'Hi! I want to order honey.')
             ->assertJsonPath('data.whatsapp_button_enabled', false)
@@ -119,12 +119,12 @@ class SettingsTest extends TestCase
         Sanctum::actingAs(User::factory()->admin()->create());
 
         foreach (['01712345678', 'call me', '+0 1712', '+88017123456789012'] as $number) {
-            $this->putJson('/v1/admin/settings', ['settings' => ['whatsapp_number' => $number]])
+            $this->putJson('/api/v1/admin/settings', ['settings' => ['whatsapp_number' => $number]])
                 ->assertUnprocessable()
                 ->assertJsonValidationErrors('settings.whatsapp_number');
         }
 
-        $this->putJson('/v1/admin/settings', ['settings' => [
+        $this->putJson('/api/v1/admin/settings', ['settings' => [
             'whatsapp_message' => '<script>alert(1)</script>',
             'whatsapp_button_position' => 'center',
         ]])
@@ -136,7 +136,7 @@ class SettingsTest extends TestCase
     {
         Sanctum::actingAs(User::factory()->admin()->create());
 
-        $this->putJson('/v1/admin/settings', ['settings' => [
+        $this->putJson('/api/v1/admin/settings', ['settings' => [
             'social_links' => ['facebook' => 'javascript:alert(1)', 'myspace' => 'https://myspace.com/x'],
             'cod_enabled' => 'sometimes',
             'contact_phone' => 'not a phone',
@@ -144,13 +144,13 @@ class SettingsTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['settings.social_links', 'settings.social_links.facebook', 'settings.cod_enabled', 'settings.contact_phone']);
 
-        $this->putJson('/v1/admin/settings', ['settings' => [
+        $this->putJson('/api/v1/admin/settings', ['settings' => [
             'social_links' => ['facebook' => 'https://facebook.com/mangrove', 'youtube' => 'https://youtube.com/@mangrove'],
             'cod_enabled' => false,
             'contact_phone' => '+880 1712-345678',
         ]])->assertOk();
 
-        $this->getJson('/v1/settings')
+        $this->getJson('/api/v1/settings')
             ->assertJsonPath('data.social_links.facebook', 'https://facebook.com/mangrove')
             ->assertJsonPath('data.cod_enabled', false);
     }
@@ -159,12 +159,12 @@ class SettingsTest extends TestCase
     {
         Sanctum::actingAs(User::factory()->manager()->create());
 
-        $this->getJson('/v1/admin/settings')->assertForbidden();
-        $this->putJson('/v1/admin/settings', ['settings' => ['site_name' => 'Hacked']])->assertForbidden();
+        $this->getJson('/api/v1/admin/settings')->assertForbidden();
+        $this->putJson('/api/v1/admin/settings', ['settings' => ['site_name' => 'Hacked']])->assertForbidden();
 
         Sanctum::actingAs(User::factory()->create());
 
-        $this->getJson('/v1/admin/settings')->assertForbidden();
+        $this->getJson('/api/v1/admin/settings')->assertForbidden();
 
         $this->assertSame('Mangrove Collection', app(SettingsService::class)->get('site_name'));
     }
@@ -181,7 +181,7 @@ class SettingsTest extends TestCase
             'sms_sender_id' => 'MANGROVE',
         ]);
 
-        $this->postJson('/v1/admin/settings/test-sms', ['phone' => '01700000000'])->assertOk();
+        $this->postJson('/api/v1/admin/settings/test-sms', ['phone' => '01700000000'])->assertOk();
 
         Http::assertSent(fn ($request) => $request->url() === 'https://sms.example.com/api'
             && $request['api_key'] === 'key-123'

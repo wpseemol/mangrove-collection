@@ -157,8 +157,8 @@ class ReviewTest extends TestCase
 
     public function test_browsers_may_send_the_review_token_header(): void
     {
-        $preflight = $this->call('OPTIONS', "/v1/products/{$this->product->slug}/reviews", server: [
-            'HTTP_ORIGIN' => 'http://localhost:3000',
+        $preflight = $this->call('OPTIONS', "/api/v1/products/{$this->product->slug}/reviews", server: [
+            'HTTP_ORIGIN' => 'http://localhost:8080',
             'HTTP_ACCESS_CONTROL_REQUEST_METHOD' => 'POST',
             'HTTP_ACCESS_CONTROL_REQUEST_HEADERS' => 'x-review-token',
         ]);
@@ -183,7 +183,7 @@ class ReviewTest extends TestCase
 
         $emailToken = $this->tokenFor('rahim@example.com');
         $this->withHeader('X-Review-Token', $emailToken)
-            ->post("/v1/reviews/{$id}", [
+            ->post("/api/v1/reviews/{$id}", [
                 '_method' => 'PUT',
                 'rating' => 5,
                 'comment' => 'Changed my mind, it is excellent.',
@@ -201,17 +201,17 @@ class ReviewTest extends TestCase
         $this->assertSame(5.0, $this->product->refresh()->rating_avg);
 
         $this->withHeader('X-Review-Token', $emailToken)
-            ->putJson("/v1/reviews/{$id}", ['rating' => 5, 'comment' => 'Trying to point at other files.', 'keep_images' => ['../../.env']])
+            ->putJson("/api/v1/reviews/{$id}", ['rating' => 5, 'comment' => 'Trying to point at other files.', 'keep_images' => ['../../.env']])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('keep_images.0');
 
         $paths = ProductReview::query()->find($id)->images;
         $foreign = 'reviews/202601/'.str_repeat('a', 24).'.webp';
         $this->withHeader('X-Review-Token', $emailToken)
-            ->putJson("/v1/reviews/{$id}", ['rating' => 5, 'comment' => 'A path I do not own is ignored.', 'keep_images' => [...$paths, $foreign]])
+            ->putJson("/api/v1/reviews/{$id}", ['rating' => 5, 'comment' => 'A path I do not own is ignored.', 'keep_images' => [...$paths, $foreign]])
             ->assertOk()
             ->assertJsonCount(2, 'data.images');
-        $this->withHeader('X-Review-Token', $emailToken)->deleteJson("/v1/reviews/{$id}")->assertNoContent();
+        $this->withHeader('X-Review-Token', $emailToken)->deleteJson("/api/v1/reviews/{$id}")->assertNoContent();
 
         $this->assertDatabaseMissing('product_reviews', ['id' => $id]);
         foreach ($paths as $path) {
@@ -230,9 +230,9 @@ class ReviewTest extends TestCase
         $strangerToken = $this->tokenFor('01812345678');
 
         $this->withHeader('X-Review-Token', $strangerToken)
-            ->putJson("/v1/reviews/{$review}", ['rating' => 1, 'comment' => 'Hijacking this review.'])
+            ->putJson("/api/v1/reviews/{$review}", ['rating' => 1, 'comment' => 'Hijacking this review.'])
             ->assertNotFound();
-        $this->withHeader('X-Review-Token', $strangerToken)->deleteJson("/v1/reviews/{$review}")->assertNotFound();
+        $this->withHeader('X-Review-Token', $strangerToken)->deleteJson("/api/v1/reviews/{$review}")->assertNotFound();
 
         $this->assertDatabaseHas('product_reviews', ['id' => $review, 'rating' => 5]);
     }
@@ -262,7 +262,7 @@ class ReviewTest extends TestCase
         ])->assertCreated();
         $this->writeReview($this->tokenFor('01812345678'), ['rating' => 3, 'comment' => 'Good but runs a bit small.'])->assertCreated();
 
-        $this->getJson("/v1/products/{$this->product->slug}/reviews")
+        $this->getJson("/api/v1/products/{$this->product->slug}/reviews")
             ->assertOk()
             ->assertJsonCount(2, 'data')
             ->assertJsonPath('summary.average', 4)
@@ -272,12 +272,12 @@ class ReviewTest extends TestCase
             ->assertJsonPath('summary.with_photos', 1)
             ->assertJsonMissingPath('data.0.reviewer');
 
-        $this->getJson("/v1/products/{$this->product->slug}/reviews?with_photos=1")->assertOk()->assertJsonCount(1, 'data');
-        $this->getJson("/v1/products/{$this->product->slug}/reviews?rating=3")->assertOk()->assertJsonPath('data.0.rating', 3);
-        $this->getJson("/v1/products/{$this->product->slug}/reviews?sort=lowest")->assertOk()->assertJsonPath('data.0.rating', 3);
-        $this->getJson("/v1/products/{$this->product->slug}/reviews?sort=drop")->assertUnprocessable();
+        $this->getJson("/api/v1/products/{$this->product->slug}/reviews?with_photos=1")->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson("/api/v1/products/{$this->product->slug}/reviews?rating=3")->assertOk()->assertJsonPath('data.0.rating', 3);
+        $this->getJson("/api/v1/products/{$this->product->slug}/reviews?sort=lowest")->assertOk()->assertJsonPath('data.0.rating', 3);
+        $this->getJson("/api/v1/products/{$this->product->slug}/reviews?sort=drop")->assertUnprocessable();
 
-        $this->getJson("/v1/products/{$this->product->slug}")
+        $this->getJson("/api/v1/products/{$this->product->slug}")
             ->assertOk()
             ->assertJsonPath('data.rating.average', 4)
             ->assertJsonPath('data.rating.count', 2);
@@ -290,28 +290,28 @@ class ReviewTest extends TestCase
         $keep = $this->writeReview($this->tokenFor('01712345678'), ['rating' => 5, 'comment' => 'Beautiful, exactly as pictured.'])->json('data.id');
         $spam = $this->writeReview($this->tokenFor('01812345678'), ['rating' => 1, 'comment' => 'Visit my shop for cheaper.'])->json('data.id');
 
-        $this->getJson('/v1/admin/reviews')->assertUnauthorized();
+        $this->getJson('/api/v1/admin/reviews')->assertUnauthorized();
         Sanctum::actingAs(User::factory()->create());
-        $this->getJson('/v1/admin/reviews')->assertForbidden();
+        $this->getJson('/api/v1/admin/reviews')->assertForbidden();
 
         Sanctum::actingAs(User::factory()->manager()->create());
 
-        $this->getJson('/v1/admin/reviews?q=Karim')
+        $this->getJson('/api/v1/admin/reviews?q=Karim')
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.reviewer.phone', '01812345678')
             ->assertJsonPath('data.0.product.slug', $this->product->slug)
             ->assertJsonPath('counts.published', 2);
 
-        $this->patchJson("/v1/admin/reviews/{$spam}", ['status' => 'deleted'])->assertUnprocessable();
-        $this->patchJson("/v1/admin/reviews/{$spam}", ['status' => 'hidden'])->assertOk()->assertJsonPath('data.status', 'hidden');
+        $this->patchJson("/api/v1/admin/reviews/{$spam}", ['status' => 'deleted'])->assertUnprocessable();
+        $this->patchJson("/api/v1/admin/reviews/{$spam}", ['status' => 'hidden'])->assertOk()->assertJsonPath('data.status', 'hidden');
 
         $this->assertSame(5.0, $this->product->refresh()->rating_avg);
         $this->assertSame(1, $this->product->rating_count);
-        $this->getJson("/v1/products/{$this->product->slug}/reviews")->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $keep);
-        $this->getJson('/v1/admin/reviews?status=hidden')->assertJsonCount(1, 'data')->assertJsonPath('counts.hidden', 1);
+        $this->getJson("/api/v1/products/{$this->product->slug}/reviews")->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $keep);
+        $this->getJson('/api/v1/admin/reviews?status=hidden')->assertJsonCount(1, 'data')->assertJsonPath('counts.hidden', 1);
 
-        $this->deleteJson("/v1/admin/reviews/{$spam}")->assertNoContent();
+        $this->deleteJson("/api/v1/admin/reviews/{$spam}")->assertNoContent();
         $this->assertDatabaseMissing('product_reviews', ['id' => $spam]);
     }
 
@@ -323,7 +323,7 @@ class ReviewTest extends TestCase
 
         Sanctum::actingAs(User::factory()->manager()->create());
 
-        $this->getJson('/v1/admin/orders')
+        $this->getJson('/api/v1/admin/orders')
             ->assertOk()
             ->assertJsonPath('counts.pending', 2)
             ->assertJsonPath('counts.delivered', 1)
@@ -332,7 +332,7 @@ class ReviewTest extends TestCase
 
     private function verify(?string $contact): TestResponse
     {
-        return $this->postJson("/v1/products/{$this->product->slug}/reviews/verify", $contact === null ? [] : ['contact' => $contact]);
+        return $this->postJson("/api/v1/products/{$this->product->slug}/reviews/verify", $contact === null ? [] : ['contact' => $contact]);
     }
 
     private function tokenFor(string $contact): string
@@ -343,7 +343,7 @@ class ReviewTest extends TestCase
     private function writeReview(?string $token, array $body): TestResponse
     {
         return $this->withHeaders(array_filter(['X-Review-Token' => $token, 'Accept' => 'application/json']))
-            ->post("/v1/products/{$this->product->slug}/reviews", $body);
+            ->post("/api/v1/products/{$this->product->slug}/reviews", $body);
     }
 
     private function order(array $attributes = []): Order

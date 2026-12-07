@@ -18,7 +18,7 @@ class AuthTest extends TestCase
 
     public function test_customer_can_register_and_is_signed_in_with_a_session(): void
     {
-        $this->fromStorefront()->postJson('/v1/auth/register', [
+        $this->fromStorefront()->postJson('/api/v1/auth/register', [
             'name' => 'Rahim',
             'email' => 'rahim@example.com',
             'phone' => '01700000000',
@@ -36,9 +36,9 @@ class AuthTest extends TestCase
     {
         User::factory()->create(['email' => 'karim@example.com', 'phone' => '01811111111', 'password' => 'secret-pass']);
 
-        $this->fromStorefront()->postJson('/v1/auth/login', ['login' => 'karim@example.com', 'password' => 'secret-pass'])->assertOk();
-        $this->fromStorefront()->postJson('/v1/auth/login', ['login' => '01811111111', 'password' => 'secret-pass'])->assertOk();
-        $this->fromStorefront()->postJson('/v1/auth/login', ['login' => 'karim@example.com', 'password' => 'wrong'])
+        $this->fromStorefront()->postJson('/api/v1/auth/login', ['login' => 'karim@example.com', 'password' => 'secret-pass'])->assertOk();
+        $this->fromStorefront()->postJson('/api/v1/auth/login', ['login' => '01811111111', 'password' => 'secret-pass'])->assertOk();
+        $this->fromStorefront()->postJson('/api/v1/auth/login', ['login' => 'karim@example.com', 'password' => 'wrong'])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('login');
     }
@@ -48,7 +48,7 @@ class AuthTest extends TestCase
         User::factory()->create(['email' => 'a@example.com', 'password' => 'secret-pass']);
 
         $response = $this->fromStorefront()
-            ->postJson('/v1/auth/login', ['login' => 'a@example.com', 'password' => 'secret-pass'])
+            ->postJson('/api/v1/auth/login', ['login' => 'a@example.com', 'password' => 'secret-pass'])
             ->assertOk()
             ->assertJsonMissingPath('token')
             ->assertJsonPath('user.email', 'a@example.com')
@@ -66,11 +66,11 @@ class AuthTest extends TestCase
         $recaller = auth()->guard('web')->getRecallerName();
 
         $this->fromStorefront()
-            ->postJson('/v1/auth/login', ['login' => 'a@example.com', 'password' => 'secret-pass'])
+            ->postJson('/api/v1/auth/login', ['login' => 'a@example.com', 'password' => 'secret-pass'])
             ->assertCookieMissing($recaller);
 
         $this->fromStorefront()
-            ->postJson('/v1/auth/login', ['login' => 'a@example.com', 'password' => 'secret-pass', 'remember' => true])
+            ->postJson('/api/v1/auth/login', ['login' => 'a@example.com', 'password' => 'secret-pass', 'remember' => true])
             ->assertCookie($recaller);
     }
 
@@ -79,10 +79,10 @@ class AuthTest extends TestCase
         User::factory()->create(['email' => 'a@example.com', 'password' => 'secret-pass']);
 
         $this->withHeader('Origin', 'https://evil.example')
-            ->postJson('/v1/auth/login', ['login' => 'a@example.com', 'password' => 'secret-pass'])
+            ->postJson('/api/v1/auth/login', ['login' => 'a@example.com', 'password' => 'secret-pass'])
             ->assertForbidden();
 
-        $this->postJson('/v1/auth/login', ['login' => 'a@example.com', 'password' => 'secret-pass'])
+        $this->postJson('/api/v1/auth/login', ['login' => 'a@example.com', 'password' => 'secret-pass'])
             ->assertForbidden();
 
         $this->assertGuest('web');
@@ -93,19 +93,19 @@ class AuthTest extends TestCase
         $user = User::factory()->create();
         $token = $user->createToken('legacy')->plainTextToken;
 
-        $this->withToken($token)->getJson('/v1/auth/me')->assertUnauthorized();
+        $this->withToken($token)->getJson('/api/v1/auth/me')->assertUnauthorized();
     }
 
     public function test_session_endpoint_reports_the_signed_in_user_without_401_for_guests(): void
     {
-        $this->fromStorefront()->getJson('/v1/auth/session')
+        $this->fromStorefront()->getJson('/api/v1/auth/session')
             ->assertOk()
             ->assertJson(['authenticated' => false, 'user' => null]);
 
         $user = User::factory()->create(['email' => 's@example.com', 'password' => 'secret-pass']);
-        $this->fromStorefront()->postJson('/v1/auth/login', ['login' => 's@example.com', 'password' => 'secret-pass']);
+        $this->fromStorefront()->postJson('/api/v1/auth/login', ['login' => 's@example.com', 'password' => 'secret-pass']);
 
-        $this->fromStorefront()->getJson('/v1/auth/session')
+        $this->fromStorefront()->getJson('/api/v1/auth/session')
             ->assertOk()
             ->assertJsonPath('authenticated', true)
             ->assertJsonPath('user.id', $user->id);
@@ -115,14 +115,14 @@ class AuthTest extends TestCase
     {
         User::factory()->create(['email' => 'a@example.com', 'password' => 'secret-pass']);
 
-        $this->fromStorefront()->postJson('/v1/auth/login', ['login' => 'a@example.com', 'password' => 'secret-pass']);
-        $this->fromStorefront()->getJson('/v1/auth/me')->assertOk()->assertJsonPath('data.email', 'a@example.com');
+        $this->fromStorefront()->postJson('/api/v1/auth/login', ['login' => 'a@example.com', 'password' => 'secret-pass']);
+        $this->fromStorefront()->getJson('/api/v1/auth/me')->assertOk()->assertJsonPath('data.email', 'a@example.com');
 
-        $this->fromStorefront()->postJson('/v1/auth/logout')->assertOk();
+        $this->fromStorefront()->postJson('/api/v1/auth/logout')->assertOk();
 
         $this->assertGuest('web');
         $this->app['auth']->forgetGuards();
-        $this->fromStorefront()->getJson('/v1/auth/me')->assertUnauthorized();
+        $this->fromStorefront()->getJson('/api/v1/auth/me')->assertUnauthorized();
     }
 
     public function test_revoking_sessions_deletes_stored_sessions_and_rotates_remember_token(): void
@@ -151,7 +151,7 @@ class AuthTest extends TestCase
 
         $token = Password::broker()->createToken($user);
 
-        $this->fromStorefront()->postJson('/v1/auth/reset-password', [
+        $this->fromStorefront()->postJson('/api/v1/auth/reset-password', [
             'token' => $token,
             'email' => 'r@example.com',
             'password' => 'new-secret-pass',
@@ -165,7 +165,7 @@ class AuthTest extends TestCase
     {
         User::factory()->create(['email' => 'off@example.com', 'password' => 'secret-pass', 'is_active' => false]);
 
-        $this->fromStorefront()->postJson('/v1/auth/login', ['login' => 'off@example.com', 'password' => 'secret-pass'])
+        $this->fromStorefront()->postJson('/api/v1/auth/login', ['login' => 'off@example.com', 'password' => 'secret-pass'])
             ->assertUnprocessable();
     }
 
@@ -174,9 +174,9 @@ class AuthTest extends TestCase
         User::factory()->create(['email' => 'c@example.com', 'password' => 'secret-pass']);
         User::factory()->manager()->create(['email' => 'm@example.com', 'password' => 'secret-pass']);
 
-        $this->fromStorefront()->postJson('/v1/auth/dashboard/login', ['login' => 'c@example.com', 'password' => 'secret-pass'])
+        $this->fromStorefront()->postJson('/api/v1/auth/dashboard/login', ['login' => 'c@example.com', 'password' => 'secret-pass'])
             ->assertUnprocessable();
-        $this->fromStorefront()->postJson('/v1/auth/dashboard/login', ['login' => 'm@example.com', 'password' => 'secret-pass'])
+        $this->fromStorefront()->postJson('/api/v1/auth/dashboard/login', ['login' => 'm@example.com', 'password' => 'secret-pass'])
             ->assertOk()
             ->assertJsonPath('user.role', 'manager');
     }
@@ -185,16 +185,16 @@ class AuthTest extends TestCase
     {
         Sanctum::actingAs(User::factory()->create());
 
-        $this->getJson('/v1/admin/dashboard')->assertForbidden();
+        $this->getJson('/api/v1/admin/dashboard')->assertForbidden();
     }
 
     public function test_managers_cannot_reach_admin_only_endpoints(): void
     {
         Sanctum::actingAs(User::factory()->manager()->create());
 
-        $this->getJson('/v1/admin/dashboard')->assertOk();
-        $this->getJson('/v1/admin/settings')->assertForbidden();
-        $this->getJson('/v1/admin/users')->assertForbidden();
+        $this->getJson('/api/v1/admin/dashboard')->assertOk();
+        $this->getJson('/api/v1/admin/settings')->assertForbidden();
+        $this->getJson('/api/v1/admin/users')->assertForbidden();
     }
 
     public function test_password_reset_link_points_to_the_storefront(): void
@@ -202,8 +202,8 @@ class AuthTest extends TestCase
         Notification::fake();
         $user = User::factory()->create(['email' => 'reset@example.com']);
 
-        $this->postJson('/v1/auth/forgot-password', ['email' => 'reset@example.com'])->assertOk();
-        $this->postJson('/v1/auth/forgot-password', ['email' => 'nobody@example.com'])->assertOk();
+        $this->postJson('/api/v1/auth/forgot-password', ['email' => 'reset@example.com'])->assertOk();
+        $this->postJson('/api/v1/auth/forgot-password', ['email' => 'nobody@example.com'])->assertOk();
 
         Notification::assertSentTo($user, ResetPassword::class, function (ResetPassword $notification) use ($user) {
             $url = $notification->toMail($user)->actionUrl;
@@ -214,6 +214,6 @@ class AuthTest extends TestCase
 
     public function test_unauthenticated_requests_get_json_401(): void
     {
-        $this->get('/v1/auth/me')->assertUnauthorized()->assertJson(['message' => 'Unauthenticated.']);
+        $this->get('/api/v1/auth/me')->assertUnauthorized()->assertJson(['message' => 'Unauthenticated.']);
     }
 }

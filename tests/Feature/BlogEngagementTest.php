@@ -50,13 +50,13 @@ class BlogEngagementTest extends TestCase
             'is_hidden' => true,
         ]);
 
-        $this->getJson("/v1/blog/posts/{$this->post->slug}/engagement")
+        $this->getJson("/api/v1/blog/posts/{$this->post->slug}/engagement")
             ->assertOk()
             ->assertJsonPath('data.likes_count', 1)
             ->assertJsonPath('data.comments_count', 1)
             ->assertJsonPath('data.liked', false);
 
-        $this->getJson("/v1/blog/posts/{$this->post->slug}/comments")
+        $this->getJson("/api/v1/blog/posts/{$this->post->slug}/comments")
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.body', 'This was helpful.')
@@ -68,33 +68,33 @@ class BlogEngagementTest extends TestCase
     {
         Sanctum::actingAs($this->user);
 
-        $this->postJson("/v1/blog/posts/{$this->post->slug}/like")
+        $this->postJson("/api/v1/blog/posts/{$this->post->slug}/like")
             ->assertOk()
             ->assertJsonPath('data.liked', true)
             ->assertJsonPath('data.likes_count', 1);
 
-        $this->postJson("/v1/blog/posts/{$this->post->slug}/like")
+        $this->postJson("/api/v1/blog/posts/{$this->post->slug}/like")
             ->assertOk()
             ->assertJsonPath('data.likes_count', 1);
 
-        $this->getJson("/v1/blog/posts/{$this->post->slug}/engagement")
+        $this->getJson("/api/v1/blog/posts/{$this->post->slug}/engagement")
             ->assertOk()
             ->assertJsonPath('data.liked', true)
             ->assertJsonPath('data.likes_count', 1);
 
-        $this->deleteJson("/v1/blog/posts/{$this->post->slug}/like")
+        $this->deleteJson("/api/v1/blog/posts/{$this->post->slug}/like")
             ->assertOk()
             ->assertJsonPath('data.liked', false)
             ->assertJsonPath('data.likes_count', 0);
 
-        $this->postJson("/v1/blog/posts/{$this->post->slug}/comments", [
+        $this->postJson("/api/v1/blog/posts/{$this->post->slug}/comments", [
             'body' => "  Great tips.\n\n\nThanks!  ",
         ])
             ->assertCreated()
             ->assertJsonPath('data.body', "Great tips.\n\nThanks!")
             ->assertJsonPath('data.is_mine', true);
 
-        $this->getJson("/v1/blog/posts/{$this->post->slug}/comments")
+        $this->getJson("/api/v1/blog/posts/{$this->post->slug}/comments")
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.is_mine', true);
@@ -104,25 +104,25 @@ class BlogEngagementTest extends TestCase
     {
         Sanctum::actingAs($this->user);
 
-        $this->postJson("/v1/blog/posts/{$this->post->slug}/comments", [
+        $this->postJson("/api/v1/blog/posts/{$this->post->slug}/comments", [
             'body' => 'Nice post <script>alert(1)</script>',
         ])->assertUnprocessable()->assertJsonValidationErrors('body');
 
-        $id = $this->postJson("/v1/blog/posts/{$this->post->slug}/comments", [
+        $id = $this->postJson("/api/v1/blog/posts/{$this->post->slug}/comments", [
             'body' => 'Worth a second read.',
         ])->assertCreated()->json('data.id');
 
         Sanctum::actingAs(User::factory()->create());
-        $this->deleteJson("/v1/blog/comments/{$id}")->assertForbidden();
+        $this->deleteJson("/api/v1/blog/comments/{$id}")->assertForbidden();
 
         Sanctum::actingAs($this->user);
-        $this->deleteJson("/v1/blog/comments/{$id}")->assertNoContent();
+        $this->deleteJson("/api/v1/blog/comments/{$id}")->assertNoContent();
         $this->assertDatabaseMissing('blog_comments', ['id' => $id]);
     }
 
     public function test_guests_cannot_like_or_comment(): void
     {
-        $this->postJson("/v1/blog/posts/{$this->post->slug}/like")->assertUnauthorized();
-        $this->postJson("/v1/blog/posts/{$this->post->slug}/comments", ['body' => 'Hello there'])->assertUnauthorized();
+        $this->postJson("/api/v1/blog/posts/{$this->post->slug}/like")->assertUnauthorized();
+        $this->postJson("/api/v1/blog/posts/{$this->post->slug}/comments", ['body' => 'Hello there'])->assertUnauthorized();
     }
 }

@@ -84,7 +84,7 @@ class InputSecurityTest extends TestCase
 
     public function test_storefront_forms_reject_markup(): void
     {
-        $this->postJson('/v1/auth/register', [
+        $this->postJson('/api/v1/auth/register', [
             'name' => '<b>Hacker</b>',
             'email' => 'hacker@example.com',
             'phone' => "01712345678' OR '1'='1",
@@ -92,11 +92,11 @@ class InputSecurityTest extends TestCase
             'password_confirmation' => 'password123',
         ])->assertUnprocessable()->assertJsonValidationErrors(['name', 'phone']);
 
-        $this->getJson('/v1/products?q='.urlencode("' UNION SELECT password FROM users--"))
+        $this->getJson('/api/v1/products?q='.urlencode("' UNION SELECT password FROM users--"))
             ->assertUnprocessable()
             ->assertJsonValidationErrors('q');
 
-        $this->getJson('/v1/orders/track?order_number='.urlencode("MC-1' OR 1=1--").'&phone=01712345678')
+        $this->getJson('/api/v1/orders/track?order_number='.urlencode("MC-1' OR 1=1--").'&phone=01712345678')
             ->assertUnprocessable()
             ->assertJsonValidationErrors('order_number');
     }
@@ -113,15 +113,15 @@ class InputSecurityTest extends TestCase
             'variants' => [['title' => '500g', 'price' => 600]],
         ];
 
-        $this->postJson('/v1/admin/products', $payload('<p>Pure <em>raw</em> honey</p>'))->assertCreated();
-        $this->postJson('/v1/admin/products', $payload('<p>Hi</p><script>steal()</script>'))
+        $this->postJson('/api/v1/admin/products', $payload('<p>Pure <em>raw</em> honey</p>'))->assertCreated();
+        $this->postJson('/api/v1/admin/products', $payload('<p>Hi</p><script>steal()</script>'))
             ->assertUnprocessable()
             ->assertJsonValidationErrors('description');
     }
 
     public function test_api_responses_carry_security_headers(): void
     {
-        $this->getJson('/v1/categories')
+        $this->getJson('/api/v1/categories')
             ->assertOk()
             ->assertHeader('X-Content-Type-Options', 'nosniff')
             ->assertHeader('X-Frame-Options', 'DENY')
@@ -133,9 +133,9 @@ class InputSecurityTest extends TestCase
         Sanctum::actingAs(User::factory()->manager()->create());
 
         for ($i = 0; $i < 20; $i++) {
-            $this->postJson('/v1/admin/categories', ['name' => ''])->assertUnprocessable();
+            $this->postJson('/api/v1/admin/categories', ['name' => ''])->assertUnprocessable();
         }
 
-        $this->postJson('/v1/admin/categories', ['name' => ''])->assertTooManyRequests();
+        $this->postJson('/api/v1/admin/categories', ['name' => ''])->assertTooManyRequests();
     }
 }

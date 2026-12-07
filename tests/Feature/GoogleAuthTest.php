@@ -18,7 +18,7 @@ class GoogleAuthTest extends TestCase
 
     public function test_returns_503_when_google_is_not_configured(): void
     {
-        $this->postJson('/v1/auth/google', ['access_token' => 'x'])->assertStatus(503);
+        $this->postJson('/api/v1/auth/google', ['access_token' => 'x'])->assertStatus(503);
     }
 
     public function test_google_credentials_are_loaded_from_the_database(): void
@@ -34,7 +34,7 @@ class GoogleAuthTest extends TestCase
         $this->configureGoogle();
         $this->mockGoogleUser('g-1', 'new@gmail.com');
 
-        $this->fromStorefront()->postJson('/v1/auth/google', ['access_token' => 'valid-token'])
+        $this->fromStorefront()->postJson('/api/v1/auth/google', ['access_token' => 'valid-token'])
             ->assertOk()
             ->assertJsonMissingPath('token')
             ->assertJsonPath('user.email', 'new@gmail.com')
@@ -49,7 +49,7 @@ class GoogleAuthTest extends TestCase
         $existing = User::factory()->create(['email' => 'old@gmail.com']);
         $this->mockGoogleUser('g-2', 'old@gmail.com');
 
-        $this->fromStorefront()->postJson('/v1/auth/google', ['access_token' => 'valid-token'])
+        $this->fromStorefront()->postJson('/api/v1/auth/google', ['access_token' => 'valid-token'])
             ->assertOk()
             ->assertJsonPath('user.id', $existing->id);
 

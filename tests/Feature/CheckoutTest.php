@@ -34,7 +34,7 @@ class CheckoutTest extends TestCase
         $product = Product::factory()->withVariant(250, 5)->create();
         $variant = $product->variants->first();
 
-        $response = $this->postJson('/v1/checkout', $this->payload($variant->id, 2, [
+        $response = $this->postJson('/api/v1/checkout', $this->payload($variant->id, 2, [
             'address' => $this->address(['email' => 'guest@example.com']),
         ]))
             ->assertCreated()
@@ -49,12 +49,12 @@ class CheckoutTest extends TestCase
 
         Notification::assertSentTo(Order::query()->first(), OrderPlaced::class);
 
-        $this->getJson('/v1/orders/track?'.http_build_query([
+        $this->getJson('/api/v1/orders/track?'.http_build_query([
             'order_number' => $response->json('data.order_number'),
             'phone' => '01700000000',
         ]))->assertOk();
 
-        $this->getJson('/v1/orders/track?'.http_build_query([
+        $this->getJson('/api/v1/orders/track?'.http_build_query([
             'order_number' => $response->json('data.order_number'),
             'phone' => '01999999999',
         ]))->assertNotFound();
@@ -64,7 +64,7 @@ class CheckoutTest extends TestCase
     {
         $variant = Product::factory()->withVariant(100, 1)->create()->variants->first();
 
-        $this->postJson('/v1/checkout', $this->payload($variant->id, 2))->assertUnprocessable();
+        $this->postJson('/api/v1/checkout', $this->payload($variant->id, 2))->assertUnprocessable();
 
         $this->assertSame(1, $variant->fresh()->stock);
         $this->assertDatabaseCount('orders', 0);
@@ -75,17 +75,17 @@ class CheckoutTest extends TestCase
         $variant = Product::factory()->withVariant()->create()->variants->first();
         $wallet = ['payment_method' => 'bkash', 'transaction_id' => 'TX1234567', 'payment_sender_number' => '01811111111'];
 
-        $this->postJson('/v1/checkout', $this->payload($variant->id, 1, $wallet))
+        $this->postJson('/api/v1/checkout', $this->payload($variant->id, 1, $wallet))
             ->assertUnprocessable()
             ->assertJsonValidationErrors('payment_method');
 
         PaymentAccount::factory()->create();
 
-        $this->postJson('/v1/checkout', $this->payload($variant->id, 1, $wallet))->assertCreated();
+        $this->postJson('/api/v1/checkout', $this->payload($variant->id, 1, $wallet))->assertCreated();
 
         app(SettingsService::class)->update(['cod_enabled' => false]);
 
-        $this->postJson('/v1/checkout', $this->payload($variant->id, 1))
+        $this->postJson('/api/v1/checkout', $this->payload($variant->id, 1))
             ->assertUnprocessable()
             ->assertJsonValidationErrors('payment_method');
     }
@@ -95,7 +95,7 @@ class CheckoutTest extends TestCase
         app(SettingsService::class)->update(['free_shipping_threshold' => 1000]);
         $variant = Product::factory()->withVariant(600)->create()->variants->first();
 
-        $this->postJson('/v1/checkout', $this->payload($variant->id, 2))
+        $this->postJson('/api/v1/checkout', $this->payload($variant->id, 2))
             ->assertCreated()
             ->assertJsonPath('data.shipping_cost', 0)
             ->assertJsonPath('data.total', 1200);
@@ -107,32 +107,32 @@ class CheckoutTest extends TestCase
         Sanctum::actingAs($user);
         $variant = Product::factory()->withVariant(100, 10)->create()->variants->first();
 
-        $orderNumber = $this->postJson('/v1/checkout', $this->payload($variant->id, 3, ['save_address' => true]))
+        $orderNumber = $this->postJson('/api/v1/checkout', $this->payload($variant->id, 3, ['save_address' => true]))
             ->assertCreated()
             ->json('data.order_number');
 
         $this->assertSame(7, $variant->fresh()->stock);
         $this->assertSame(1, $user->addresses()->count());
 
-        $this->getJson('/v1/account/orders')->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson('/api/v1/account/orders')->assertOk()->assertJsonCount(1, 'data');
 
-        $this->postJson("/v1/account/orders/{$orderNumber}/cancel")
+        $this->postJson("/api/v1/account/orders/{$orderNumber}/cancel")
             ->assertOk()
             ->assertJsonPath('data.status', 'cancelled');
 
         $this->assertSame(10, $variant->fresh()->stock);
 
-        $this->postJson("/v1/account/orders/{$orderNumber}/cancel")->assertUnprocessable();
+        $this->postJson("/api/v1/account/orders/{$orderNumber}/cancel")->assertUnprocessable();
     }
 
     public function test_customers_cannot_see_other_customers_orders(): void
     {
         $variant = Product::factory()->withVariant()->create()->variants->first();
         Sanctum::actingAs(User::factory()->create());
-        $orderNumber = $this->postJson('/v1/checkout', $this->payload($variant->id, 1))->json('data.order_number');
+        $orderNumber = $this->postJson('/api/v1/checkout', $this->payload($variant->id, 1))->json('data.order_number');
 
         Sanctum::actingAs(User::factory()->create());
-        $this->getJson("/v1/account/orders/{$orderNumber}")->assertNotFound();
+        $this->getJson("/api/v1/account/orders/{$orderNumber}")->assertNotFound();
     }
 
     public function test_order_sms_is_sent_through_the_configured_gateway(): void
@@ -146,7 +146,7 @@ class CheckoutTest extends TestCase
         ]);
         $variant = Product::factory()->withVariant()->create()->variants->first();
 
-        $orderNumber = $this->postJson('/v1/checkout', $this->payload($variant->id, 1))->json('data.order_number');
+        $orderNumber = $this->postJson('/api/v1/checkout', $this->payload($variant->id, 1))->json('data.order_number');
 
         Http::assertSent(fn ($request) => $request['number'] === '01700000000'
             && str_contains($request['message'], $orderNumber));
@@ -163,7 +163,7 @@ class CheckoutTest extends TestCase
         ]);
         $variant = Product::factory()->withVariant()->create()->variants->first();
 
-        $this->postJson('/v1/checkout', $this->payload($variant->id, 1))->assertCreated();
+        $this->postJson('/api/v1/checkout', $this->payload($variant->id, 1))->assertCreated();
     }
 
     /**

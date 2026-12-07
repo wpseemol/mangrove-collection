@@ -40,7 +40,7 @@ class CorsTest extends TestCase
     public function test_allowed_origins_receive_credentialed_cors_headers(string $origin): void
     {
         $this->withHeaders(['Origin' => $origin])
-            ->getJson('/v1/settings')
+            ->getJson('/api/v1/settings')
             ->assertOk()
             ->assertHeader('Access-Control-Allow-Origin', $origin)
             ->assertHeader('Access-Control-Allow-Credentials', 'true');
@@ -53,7 +53,7 @@ class CorsTest extends TestCase
             'Origin' => $origin,
             'Access-Control-Request-Method' => 'POST',
             'Access-Control-Request-Headers' => 'x-xsrf-token,content-type',
-        ])->options('/v1/auth/login')
+        ])->options('/api/v1/auth/login')
             ->assertNoContent()
             ->assertHeader('Access-Control-Allow-Origin', $origin)
             ->assertHeader('Access-Control-Allow-Credentials', 'true');
@@ -64,7 +64,7 @@ class CorsTest extends TestCase
     public function test_unknown_origins_are_not_allowed(): void
     {
         foreach (['https://evil.example.com', 'https://mangrove-collection.com.evil.io', 'http://mangrove-collection.com', 'http://localhost:8080'] as $origin) {
-            $response = $this->withHeaders(['Origin' => $origin])->getJson('/v1/settings');
+            $response = $this->withHeaders(['Origin' => $origin])->getJson('/api/v1/settings');
 
             $this->assertNotEquals($origin, $response->headers->get('Access-Control-Allow-Origin'));
         }

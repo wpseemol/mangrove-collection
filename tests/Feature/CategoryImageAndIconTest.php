@@ -24,7 +24,7 @@ class CategoryImageAndIconTest extends TestCase
 
     public function test_icon_library_has_between_300_and_350_renderable_icons(): void
     {
-        $icons = $this->getJson('/v1/category-icons')
+        $icons = $this->getJson('/api/v1/category-icons')
             ->assertOk()
             ->assertHeader('Cache-Control')
             ->json('data');
@@ -43,7 +43,7 @@ class CategoryImageAndIconTest extends TestCase
 
     public function test_category_image_is_stored_in_uploads_category_named_after_the_category(): void
     {
-        $response = $this->post('/v1/admin/categories', [
+        $response = $this->post('/api/v1/admin/categories', [
             'name' => 'Sundarban Honey',
             'icon' => 'hexagon',
             'image' => UploadedFile::fake()->image('anything.png', 1200, 900),
@@ -64,17 +64,17 @@ class CategoryImageAndIconTest extends TestCase
 
     public function test_image_must_match_the_required_dimensions(): void
     {
-        $this->post('/v1/admin/categories', [
+        $this->post('/api/v1/admin/categories', [
             'name' => 'Fish',
             'image' => UploadedFile::fake()->image('small.jpg', 400, 300),
         ], ['Accept' => 'application/json'])->assertUnprocessable()->assertJsonValidationErrors('image');
 
-        $this->post('/v1/admin/categories', [
+        $this->post('/api/v1/admin/categories', [
             'name' => 'Fish',
             'image' => UploadedFile::fake()->image('square.jpg', 1000, 1000),
         ], ['Accept' => 'application/json'])->assertUnprocessable()->assertJsonValidationErrors('image');
 
-        $this->post('/v1/admin/categories', [
+        $this->post('/api/v1/admin/categories', [
             'name' => 'Fish',
             'image' => UploadedFile::fake()->create('shell.php', 10, 'image/jpeg'),
         ], ['Accept' => 'application/json'])->assertUnprocessable()->assertJsonValidationErrors('image');
@@ -84,14 +84,14 @@ class CategoryImageAndIconTest extends TestCase
 
     public function test_unknown_icons_are_rejected(): void
     {
-        $this->postJson('/v1/admin/categories', ['name' => 'Fish', 'icon' => '"><script>'])
+        $this->postJson('/api/v1/admin/categories', ['name' => 'Fish', 'icon' => '"><script>'])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('icon');
     }
 
     public function test_replacing_or_removing_the_image_deletes_the_old_file(): void
     {
-        $this->post('/v1/admin/categories', [
+        $this->post('/api/v1/admin/categories', [
             'name' => 'Crab',
             'image' => UploadedFile::fake()->image('a.jpg', 800, 600),
         ], ['Accept' => 'application/json'])->assertCreated();
@@ -99,7 +99,7 @@ class CategoryImageAndIconTest extends TestCase
         $category = Category::query()->sole();
         $first = $category->image;
 
-        $this->post("/v1/admin/categories/{$category->id}", [
+        $this->post("/api/v1/admin/categories/{$category->id}", [
             '_method' => 'PUT',
             'image' => UploadedFile::fake()->image('b.jpg', 1600, 1200),
         ], ['Accept' => 'application/json'])->assertOk();
@@ -109,7 +109,7 @@ class CategoryImageAndIconTest extends TestCase
         Storage::disk('uploads')->assertMissing($first);
         Storage::disk('uploads')->assertExists($second);
 
-        $this->post("/v1/admin/categories/{$category->id}", ['_method' => 'PUT', 'remove_image' => '1'], ['Accept' => 'application/json'])
+        $this->post("/api/v1/admin/categories/{$category->id}", ['_method' => 'PUT', 'remove_image' => '1'], ['Accept' => 'application/json'])
             ->assertOk()
             ->assertJsonPath('data.image', null);
 
@@ -118,14 +118,14 @@ class CategoryImageAndIconTest extends TestCase
 
     public function test_deleting_a_category_deletes_its_image(): void
     {
-        $this->post('/v1/admin/categories', [
+        $this->post('/api/v1/admin/categories', [
             'name' => 'Prawn',
             'image' => UploadedFile::fake()->image('a.jpg', 800, 600),
         ], ['Accept' => 'application/json'])->assertCreated();
 
         $category = Category::query()->sole();
 
-        $this->deleteJson("/v1/admin/categories/{$category->id}")->assertNoContent();
+        $this->deleteJson("/api/v1/admin/categories/{$category->id}")->assertNoContent();
 
         Storage::disk('uploads')->assertMissing($category->image);
     }
@@ -133,12 +133,12 @@ class CategoryImageAndIconTest extends TestCase
     public function test_html_php_and_sql_are_rejected_in_category_fields(): void
     {
         foreach (['<script>alert(1)</script>', '<?php system("id"); ?>', "Fish' OR '1'='1", 'x UNION SELECT password FROM users'] as $payload) {
-            $this->postJson('/v1/admin/categories', ['name' => $payload])
+            $this->postJson('/api/v1/admin/categories', ['name' => $payload])
                 ->assertUnprocessable()
                 ->assertJsonValidationErrors('name');
         }
 
-        $this->postJson('/v1/admin/categories', ['name' => 'Fish & Seafood', 'description' => "Fresh hilsa, 1-2 kg each. Rahim's pick!"])
+        $this->postJson('/api/v1/admin/categories', ['name' => 'Fish & Seafood', 'description' => "Fresh hilsa, 1-2 kg each. Rahim's pick!"])
             ->assertCreated();
     }
 }

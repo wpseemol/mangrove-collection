@@ -41,7 +41,7 @@ class PaymentTest extends TestCase
         PaymentAccount::factory()->method(PaymentMethod::Nagad)->inactive()->create();
         PaymentAccount::factory()->method(PaymentMethod::Rocket)->create(['account_number' => '017222222225']);
 
-        $response = $this->getJson('/v1/payment-methods')->assertOk();
+        $response = $this->getJson('/api/v1/payment-methods')->assertOk();
 
         $this->assertSame(['cod', 'bkash', 'rocket'], array_column($response->json('data'), 'method'));
         $response
@@ -112,20 +112,20 @@ class PaymentTest extends TestCase
         $manager = User::factory()->manager()->create();
         Sanctum::actingAs($manager);
 
-        $this->getJson('/v1/admin/payments?status=submitted')
+        $this->getJson('/api/v1/admin/payments?status=submitted')
             ->assertOk()
             ->assertJsonPath('counts.submitted', 1)
             ->assertJsonPath('data.0.order.id', $orderId);
 
-        $this->postJson("/v1/admin/payments/{$payment->id}/verify")
+        $this->postJson("/api/v1/admin/payments/{$payment->id}/verify")
             ->assertOk()
             ->assertJsonPath('data.status', 'verified')
             ->assertJsonPath('data.reviewer.name', $manager->name)
             ->assertJsonPath('data.order.payment_status', 'paid')
             ->assertJsonPath('data.order.status', 'processing');
 
-        $this->postJson("/v1/admin/payments/{$payment->id}/verify")->assertStatus(409);
-        $this->postJson("/v1/admin/payments/{$payment->id}/reject", ['reason' => 'Late change'])->assertStatus(409);
+        $this->postJson("/api/v1/admin/payments/{$payment->id}/verify")->assertStatus(409);
+        $this->postJson("/api/v1/admin/payments/{$payment->id}/reject", ['reason' => 'Late change'])->assertStatus(409);
     }
 
     public function test_rejected_payment_can_be_resubmitted_by_the_guest_with_the_order_phone(): void
@@ -139,18 +139,18 @@ class PaymentTest extends TestCase
         $payment = Payment::query()->firstOrFail();
         Sanctum::actingAs(User::factory()->admin()->create());
 
-        $this->postJson("/v1/admin/payments/{$payment->id}/reject", ['reason' => '<b>bad</b>'])
+        $this->postJson("/api/v1/admin/payments/{$payment->id}/reject", ['reason' => '<b>bad</b>'])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('reason');
 
-        $this->postJson("/v1/admin/payments/{$payment->id}/reject", ['reason' => 'No payment with this transaction ID'])
+        $this->postJson("/api/v1/admin/payments/{$payment->id}/reject", ['reason' => 'No payment with this transaction ID'])
             ->assertOk()
             ->assertJsonPath('data.order.payment_status', 'failed');
 
         Http::assertSent(fn ($request) => str_contains($request['message'], 'No payment with this transaction ID'));
 
         $this->app['auth']->forgetGuards();
-        $resubmit = fn (array $overrides = []) => $this->postJson("/v1/orders/{$orderNumber}/payment", [
+        $resubmit = fn (array $overrides = []) => $this->postJson("/api/v1/orders/{$orderNumber}/payment", [
             'payment_account_id' => $this->bkash->id,
             'transaction_id' => 'RIGHT12345',
             'payment_sender_number' => '01811111111',
@@ -184,25 +184,25 @@ class PaymentTest extends TestCase
         $body = ['payment_account_id' => $this->bkash->id, 'transaction_id' => 'NEWTRX1234', 'payment_sender_number' => '01811111111'];
 
         Sanctum::actingAs(User::factory()->create());
-        $this->postJson("/v1/orders/{$orderNumber}/payment", $body)->assertNotFound();
+        $this->postJson("/api/v1/orders/{$orderNumber}/payment", $body)->assertNotFound();
 
         Sanctum::actingAs($owner);
-        $this->postJson("/v1/orders/{$orderNumber}/payment", $body)->assertOk();
+        $this->postJson("/api/v1/orders/{$orderNumber}/payment", $body)->assertOk();
     }
 
     public function test_only_admins_manage_payment_accounts(): void
     {
         Sanctum::actingAs(User::factory()->manager()->create());
-        $this->getJson('/v1/admin/payment-accounts')->assertForbidden();
-        $this->postJson('/v1/admin/payment-accounts', ['method' => 'bkash', 'account_type' => 'personal', 'account_number' => '01733333333'])
+        $this->getJson('/api/v1/admin/payment-accounts')->assertForbidden();
+        $this->postJson('/api/v1/admin/payment-accounts', ['method' => 'bkash', 'account_type' => 'personal', 'account_number' => '01733333333'])
             ->assertForbidden();
 
         Sanctum::actingAs(User::factory()->create());
-        $this->getJson('/v1/admin/payments')->assertForbidden();
+        $this->getJson('/api/v1/admin/payments')->assertForbidden();
 
         Sanctum::actingAs(User::factory()->admin()->create());
 
-        $this->postJson('/v1/admin/payment-accounts', [
+        $this->postJson('/api/v1/admin/payment-accounts', [
             'method' => 'cod',
             'account_type' => 'personal',
             'account_number' => '12345',
@@ -211,11 +211,11 @@ class PaymentTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['method', 'account_number', 'instructions']);
 
-        $this->postJson('/v1/admin/payment-accounts', ['method' => 'bkash', 'account_type' => 'personal', 'account_number' => '017-1111-1111'])
+        $this->postJson('/api/v1/admin/payment-accounts', ['method' => 'bkash', 'account_type' => 'personal', 'account_number' => '017-1111-1111'])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('account_number');
 
-        $id = $this->postJson('/v1/admin/payment-accounts', [
+        $id = $this->postJson('/api/v1/admin/payment-accounts', [
             'method' => 'nagad',
             'account_type' => 'merchant',
             'account_number' => '+880 1733-333333',
@@ -227,11 +227,11 @@ class PaymentTest extends TestCase
             ->assertJsonPath('data.action', 'Payment')
             ->json('data.id');
 
-        $this->patchJson("/v1/admin/payment-accounts/{$id}", ['is_active' => false])
+        $this->patchJson("/api/v1/admin/payment-accounts/{$id}", ['is_active' => false])
             ->assertOk()
             ->assertJsonPath('data.is_active', false);
 
-        $this->deleteJson("/v1/admin/payment-accounts/{$id}")->assertNoContent();
+        $this->deleteJson("/api/v1/admin/payment-accounts/{$id}")->assertNoContent();
     }
 
     /**
@@ -239,7 +239,7 @@ class PaymentTest extends TestCase
      */
     protected function checkout(array $overrides = []): TestResponse
     {
-        return $this->postJson('/v1/checkout', [
+        return $this->postJson('/api/v1/checkout', [
             'items' => [['variant_id' => $this->variant->id, 'quantity' => 1]],
             'shipping_method_id' => $this->shipping->id,
             'payment_method' => 'bkash',

@@ -17,7 +17,7 @@ class CatalogTest extends TestCase
         Product::factory()->draft()->withVariant()->create();
         Product::factory()->withVariant()->for(Category::factory()->inactive())->create();
 
-        $this->getJson('/v1/products')
+        $this->getJson('/api/v1/products')
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.slug', $visible->slug)
@@ -32,16 +32,16 @@ class CatalogTest extends TestCase
         Product::factory()->withVariant(400)->for($shirts)->create(['name' => 'Cotton Shirt']);
         Product::factory()->withVariant(100)->create(['name' => 'Cap']);
 
-        $this->getJson('/v1/products?category=shirts&sort=price_asc')
+        $this->getJson('/api/v1/products?category=shirts&sort=price_asc')
             ->assertOk()
             ->assertJsonCount(2, 'data')
             ->assertJsonPath('data.0.name', 'Cotton Shirt')
             ->assertJsonPath('data.1.name', 'Linen Shirt');
 
-        $this->getJson('/v1/products?category=shirts,'.Product::query()->where('name', 'Cap')->first()->category->slug)
+        $this->getJson('/api/v1/products?category=shirts,'.Product::query()->where('name', 'Cap')->first()->category->slug)
             ->assertJsonCount(3, 'data');
-        $this->getJson('/v1/products?q=linen')->assertJsonCount(1, 'data');
-        $this->getJson('/v1/products?max_price=450')->assertJsonCount(2, 'data');
+        $this->getJson('/api/v1/products?q=linen')->assertJsonCount(1, 'data');
+        $this->getJson('/api/v1/products?max_price=450')->assertJsonCount(2, 'data');
     }
 
     public function test_product_detail_by_slug_and_drafts_are_hidden(): void
@@ -49,12 +49,12 @@ class CatalogTest extends TestCase
         $product = Product::factory()->withVariant()->create(['name' => 'Jamdani Saree']);
         $draft = Product::factory()->draft()->withVariant()->create();
 
-        $this->getJson('/v1/products/jamdani-saree')
+        $this->getJson('/api/v1/products/jamdani-saree')
             ->assertOk()
             ->assertJsonPath('data.id', $product->id)
             ->assertJsonStructure(['data' => ['variants', 'images', 'category', 'description']]);
 
-        $this->getJson("/v1/products/{$draft->slug}")
+        $this->getJson("/api/v1/products/{$draft->slug}")
             ->assertNotFound()
             ->assertJson(['message' => 'Resource not found.']);
     }
@@ -65,7 +65,7 @@ class CatalogTest extends TestCase
         Product::factory()->count(2)->withVariant()->for($category)->create();
         Product::factory()->draft()->withVariant()->for($category)->create();
 
-        $this->getJson('/v1/categories')
+        $this->getJson('/api/v1/categories')
             ->assertOk()
             ->assertJsonPath('data.0.products_count', 2);
     }
