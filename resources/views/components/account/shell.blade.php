@@ -18,7 +18,7 @@
 <div class="container">
     <x-breadcrumb :items="[['label' => 'My account']]" />
     <div class="grid gap-8 md:grid-cols-[260px_1fr]">
-        <aside class="h-fit overflow-hidden rounded-2xl border bg-card md:sticky md:top-28">
+        <aside class="h-fit overflow-hidden rounded-2xl border bg-card md:sticky md:top-32">
             <div class="flex items-center gap-3 border-b bg-surface/60 p-5">
                 <x-account.avatar :src="$user?->avatar" :name="$user?->name" class="size-12 ring-2 ring-card" />
                 <div class="min-w-0">

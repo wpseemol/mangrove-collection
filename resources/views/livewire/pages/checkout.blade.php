@@ -135,7 +135,7 @@
                     </x-checkout.section>
                 </div>
 
-                <aside class="h-fit space-y-5 rounded-2xl border bg-card p-6 lg:sticky lg:top-28">
+                <aside class="h-fit space-y-5 rounded-2xl border bg-card p-6 lg:sticky lg:top-32">
                     <h2 class="font-heading text-xl font-semibold text-foreground">Your order</h2>
                     <ul class="max-h-72 space-y-4 overflow-y-auto pt-2 pr-1">
                         @foreach ($items as $item)

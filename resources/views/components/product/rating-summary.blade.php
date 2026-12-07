@@ -1,7 +1,7 @@
 {{-- Average rating with a per-star breakdown; each bar toggles the star filter of the ProductReviews component. --}}
 @props(['summary', 'activeRating' => null])
 
-<div {{ $attributes->twMerge('space-y-4 md:sticky md:top-28 md:self-start') }}>
+<div {{ $attributes->twMerge('space-y-4 md:sticky md:top-32 md:self-start') }}>
     <div class="flex items-center gap-4">
         <span class="text-5xl font-semibold text-foreground">{{ number_format($summary['average'], 1) }}</span>
         <div class="space-y-1">

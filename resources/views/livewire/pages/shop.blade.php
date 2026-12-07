@@ -4,7 +4,7 @@
     <div class="container">
         <div class="grid gap-8 lg:grid-cols-[260px_1fr]">
             <aside class="hidden lg:block">
-                <div class="sticky top-28">
+                <div class="sticky top-32">
                     @include('livewire.pages.shop.filters', ['idPrefix' => ''])
                 </div>
             </aside>

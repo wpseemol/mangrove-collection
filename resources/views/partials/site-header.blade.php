@@ -17,31 +17,7 @@
     ];
 @endphp
 
-<div class="bg-forest text-xs text-white/80">
-    <div class="container flex h-8 items-center justify-between gap-4 text-[11px] sm:h-9 sm:text-xs">
-        <p class="flex items-center gap-2 truncate">
-            <x-lucide-truck class="size-3.5 shrink-0 text-brand" />
-            {{ $threshold ? 'Free home delivery on orders over '.Site::price($threshold) : 'Home delivery all over Bangladesh' }}
-        </p>
-        <div class="hidden items-center gap-5 sm:flex">
-            @if (filled($settings['contact_phone'] ?? null))
-                <a href="tel:{{ $settings['contact_phone'] }}" class="flex items-center gap-1.5 hover:text-white">
-                    <x-lucide-phone class="size-3.5" /> {{ $settings['contact_phone'] }}
-                </a>
-            @endif
-            <a href="{{ route('track-order') }}" wire:navigate class="hover:text-white">Track order</a>
-            <a href="{{ route('contact') }}" wire:navigate class="hover:text-white">Help &amp; contact</a>
-        </div>
-    </div>
-</div>
-
-<header
-    class="sticky top-0 z-40 border-b bg-background/95 backdrop-blur transition-transform duration-300 ease-out motion-reduce:transition-none supports-[backdrop-filter]:bg-background/85"
-    x-data="stickyHeader"
-    x-bind:class="{ '-translate-y-full': hidden }"
-    x-on:scroll.window.passive="onScroll()"
-    x-on:focusin="reveal()"
->
+<header class="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85">
     {{-- `relative` anchors the full-width search results panel. --}}
     <div class="container relative flex h-16 items-center gap-2 md:h-[72px] md:gap-3 lg:gap-8">
         <x-ui.button variant="ghost" size="icon" class="-ml-2 md:hidden" aria-label="Open menu" x-on:click="menu = true" x-bind:aria-expanded="menu">

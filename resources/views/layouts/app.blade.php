@@ -78,8 +78,19 @@
 <body class="flex min-h-full flex-col bg-background pb-[calc(4rem+env(safe-area-inset-bottom))] font-sans md:pb-0">
     @include('partials.body-scripts')
 
-    @include('partials.site-header')
-    @include('partials.main-nav')
+    @include('partials.top-bar')
+
+    {{-- Header and menu slide away while scrolling down and return when scrolling up (see sticky-header.js). --}}
+    <div
+        class="sticky top-0 z-40 transition-transform duration-300 ease-out motion-reduce:transition-none"
+        x-data="stickyHeader"
+        x-bind:class="{ '-translate-y-full': hidden }"
+        x-on:scroll.window.passive="onScroll()"
+        x-on:focusin="reveal()"
+    >
+        @include('partials.site-header')
+        @include('partials.main-nav')
+    </div>
 
     <main class="flex-1 pb-12 md:pb-20">
         {{ $slot }}

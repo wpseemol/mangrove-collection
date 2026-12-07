@@ -26,7 +26,7 @@
     ]))" />
 
     <div class="grid gap-6 py-2 md:grid-cols-2 md:gap-8 lg:gap-14">
-        <div class="space-y-4 md:sticky md:top-28 md:self-start">
+        <div class="space-y-4 md:sticky md:top-32 md:self-start">
             <x-product.gallery :images="$gallery" :product="$product" />
         </div>
 

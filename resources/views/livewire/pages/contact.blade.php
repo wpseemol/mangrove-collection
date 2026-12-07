@@ -176,7 +176,7 @@
                 </div>
             @endif
 
-            <aside @class(['grid gap-6 empty:hidden', 'lg:sticky lg:top-28 lg:col-span-2' => $hasForm, 'md:grid-cols-2 lg:col-span-5 lg:grid-cols-3' => ! $hasForm])>
+            <aside @class(['grid gap-6 empty:hidden', 'lg:sticky lg:top-32 lg:col-span-2' => $hasForm, 'md:grid-cols-2 lg:col-span-5 lg:grid-cols-3' => ! $hasForm])>
                 @if ($showHours)
                     <x-cms.side-card icon="clock" :title="$hours['title'] ?: 'Opening hours'">
                         @if (count($hourItems) > 0)

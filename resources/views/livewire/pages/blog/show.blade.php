@@ -106,7 +106,7 @@
             </div>
 
             <aside class="hidden lg:block">
-                <div class="sticky top-24 space-y-6">
+                <div class="sticky top-32 space-y-6">
                     @if (count($headings) >= 3)
                         <nav aria-label="Table of contents" class="rounded-2xl border bg-surface p-4">
                             <p class="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">

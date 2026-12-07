@@ -60,7 +60,7 @@
                     </ul>
                 </div>
 
-                <aside class="h-fit space-y-5 rounded-2xl border bg-card p-6 lg:sticky lg:top-28">
+                <aside class="h-fit space-y-5 rounded-2xl border bg-card p-6 lg:sticky lg:top-32">
                     <h2 class="font-heading text-xl font-semibold text-foreground">Order summary</h2>
 
                     @if ($threshold)
