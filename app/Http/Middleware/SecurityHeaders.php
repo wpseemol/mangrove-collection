@@ -6,7 +6,6 @@ use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
-/** The API only returns JSON, so responses can opt out of framing, sniffing and referrers entirely. */
 class SecurityHeaders
 {
     public function handle(Request $request, Closure $next): Response
@@ -15,15 +14,34 @@ class SecurityHeaders
 
         $response->headers->add([
             'X-Content-Type-Options' => 'nosniff',
-            'X-Frame-Options' => 'DENY',
-            'Referrer-Policy' => 'no-referrer',
-            'Cross-Origin-Resource-Policy' => 'cross-origin',
-            'Content-Security-Policy' => "default-src 'none'; frame-ancestors 'none'",
             'Permissions-Policy' => 'camera=(), microphone=(), geolocation=()',
         ]);
 
+        if ($request->is('api/*', 'sanctum/*')) {
+            $response->headers->add([
+                'X-Frame-Options' => 'DENY',
+                'Referrer-Policy' => 'no-referrer',
+                'Content-Security-Policy' => "default-src 'none'; frame-ancestors 'none'",
+            ]);
+        } else {
+            // Script sources stay open: admins add analytics and pixel scripts from the dashboard.
+            $response->headers->add([
+                'X-Frame-Options' => 'SAMEORIGIN',
+                'Referrer-Policy' => 'strict-origin-when-cross-origin',
+                'Content-Security-Policy' => "frame-ancestors 'self'; base-uri 'self'; object-src 'none'",
+            ]);
+        }
+
+        if ($request->is('dashboard', 'dashboard/*')) {
+            $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
+        }
+
         // Personal data must never land in a shared or browser cache.
-        if ($request->is('v1/auth/*', 'v1/account/*', 'v1/admin/*', 'v1/checkout', 'sanctum/*')) {
+        if ($request->is(
+            'api/v1/auth/*', 'api/v1/account/*', 'api/v1/admin/*', 'api/v1/checkout', 'sanctum/*',
+            'account', 'account/*', 'cart', 'checkout', 'order-success', 'login', 'register',
+            'forgot-password', 'reset-password', 'dashboard', 'dashboard/*', 'livewire*',
+        )) {
             $response->headers->set('Cache-Control', 'no-store, private');
         }
 

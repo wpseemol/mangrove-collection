@@ -3,6 +3,7 @@
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Laravel\Sanctum\Http\Middleware\AuthenticateSession;
+use Laravel\Sanctum\Sanctum;
 
 return [
 
@@ -17,11 +18,11 @@ return [
     |
     */
 
-    // Host[:port] of the storefront and dashboard. Only browser requests whose
-    // Origin/Referer matches get a session cookie and CSRF protection.
+    // Host[:port] the site is served from (storefront and /dashboard share it). Only browser
+    // requests whose Origin/Referer matches get a session cookie and CSRF protection.
     'stateful' => array_values(array_filter(array_map('trim', explode(',', (string) env(
         'SANCTUM_STATEFUL_DOMAINS',
-        env('STATEFUL_DOMAINS', 'localhost:3000,localhost:5173,127.0.0.1:3000,127.0.0.1:5173'),
+        'localhost,localhost:8000,127.0.0.1,127.0.0.1:8000'.Sanctum::currentApplicationUrlWithPort().Sanctum::currentRequestHost(),
     ))))),
 
     /*
