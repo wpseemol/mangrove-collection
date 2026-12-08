@@ -10,12 +10,15 @@
 
     $compact = $compact ?? false;
     $selectedIds = $selectedIds ?? [];
+    $currency = $currency ?? Site::currencySymbol();
 @endphp
 
 <ul class="divide-y">
     @foreach ($items as $item)
         @php
             $checked = in_array($item['variant_id'], $selectedIds, true);
+            $unitPrice = (float) $item['price'];
+            $lineTotal = $unitPrice * (int) $item['quantity'];
         @endphp
         <li
             wire:key="cart-item-{{ $item['variant_id'] }}"
@@ -71,11 +74,18 @@
                         <p class="mt-0.5 text-xs text-muted-foreground">{{ $item['variant_title'] }}</p>
                     @endif
                     <p @class([
-                        'font-medium transition-colors duration-200',
-                        $compact ? 'mt-0.5 text-xs' : 'mt-1 text-sm',
+                        'mt-0.5 font-medium transition-colors duration-200',
+                        $compact ? 'text-xs' : 'text-sm',
                         $checked ? 'text-brand' : 'text-primary',
                     ])>
-                        {{ Site::price($item['price']) }}
+                        <span data-price-amount="{{ $unitPrice }}">
+                            <span
+                                wire:ignore
+                                class="tabular-nums"
+                                x-data="priceCounter({{ $unitPrice }}, @js($currency))"
+                                x-text="display"
+                            >{{ Site::price($unitPrice) }}</span>
+                        </span>
                     </p>
                 </div>
                 <div @class([
@@ -87,12 +97,20 @@
                         :max="$item['stock']"
                         wire:model.live.debounce.300ms="quantities.{{ $item['variant_id'] }}"
                     />
-                    <span @class([
-                        'font-semibold transition-colors duration-200',
-                        $compact ? 'text-sm' : 'w-24 text-right text-sm',
-                        $checked ? 'text-brand' : 'text-foreground',
-                    ])>
-                        {{ Site::price($item['price'] * $item['quantity']) }}
+                    <span
+                        data-price-amount="{{ $lineTotal }}"
+                        @class([
+                            'font-semibold transition-colors duration-200',
+                            $compact ? 'text-sm' : 'w-28 text-right text-sm',
+                            $checked ? 'text-brand' : 'text-foreground',
+                        ])
+                    >
+                        <span
+                            wire:ignore
+                            class="tabular-nums"
+                            x-data="priceCounter({{ $lineTotal }}, @js($currency))"
+                            x-text="display"
+                        >{{ Site::price($lineTotal) }}</span>
                     </span>
                     <button
                         type="button"

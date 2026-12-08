@@ -67,7 +67,7 @@
                     </x-ui.button>
                 </div>
             @else
-                @include('partials.cart-lines', ['items' => $items, 'selectedIds' => $selectedIds, 'compact' => true])
+                @include('partials.cart-lines', ['items' => $items, 'selectedIds' => $selectedIds, 'compact' => true, 'currency' => $currency])
             @endif
         </div>
 
