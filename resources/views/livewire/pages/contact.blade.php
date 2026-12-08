@@ -59,31 +59,78 @@
         <div class="relative z-10 container -mt-16 md:-mt-20">
             <ul @class(['grid gap-4 sm:grid-cols-2', 'lg:grid-cols-4' => count($channels) >= 4, 'lg:grid-cols-3' => count($channels) === 3])>
                 @foreach ($channels as $channel)
-                    <li wire:key="channel-{{ $channel['key'] }}">
-                        <a
-                            href="{{ $channel['href'] }}"
-                            @if ($channel['external']) target="_blank" rel="noopener noreferrer" @endif
-                            class="group flex h-full gap-4 rounded-2xl border bg-card p-5 shadow-xl shadow-black/5 transition-all duration-300 hover:-translate-y-1 hover:border-primary/30 hover:shadow-forest/10 sm:flex-col sm:gap-0 sm:p-6"
-                        >
-                            <span class="flex size-12 shrink-0 items-center justify-center rounded-2xl shadow-lg transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6 {{ $channel['accent'] }}">
-                                @switch($channel['key'])
-                                    @case('phone') <x-lucide-phone class="size-5" /> @break
-                                    @case('whatsapp') <x-cms.social-icon name="whatsapp" class="size-5" /> @break
-                                    @case('email') <x-lucide-mail class="size-5" /> @break
-                                    @default <x-lucide-map-pin class="size-5" />
-                                @endswitch
-                            </span>
-                            <span class="flex min-w-0 flex-1 flex-col sm:mt-5">
-                                <span class="text-xs font-semibold tracking-[0.15em] text-muted-foreground uppercase">{{ $channel['label'] }}</span>
-                                <span class="mt-1 font-semibold break-words text-foreground">{{ $channel['value'] }}</span>
-                                @if ($channel['note'])
-                                    <span class="mt-1 text-sm text-muted-foreground">{{ $channel['note'] }}</span>
-                                @endif
-                                <span class="mt-auto inline-flex items-center gap-1 pt-3 text-sm font-medium text-primary sm:pt-4">
-                                    {{ $channel['action'] }} <x-lucide-arrow-up-right class="size-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                    @php
+                        $channelCardClass = 'group flex h-full w-full gap-4 rounded-2xl border bg-card p-5 text-left shadow-xl shadow-black/5 transition-all duration-300 hover:-translate-y-1 hover:border-primary/30 hover:shadow-forest/10 sm:flex-col sm:gap-0 sm:p-6';
+                    @endphp
+                    <li wire:key="channel-{{ $channel['key'] }}" @class(['relative' => in_array($channel['key'], ['phone', 'email'], true)])>
+                        @if ($channel['key'] === 'phone')
+                            <x-contact.copy-phone :value="$channel['value']" :copied-class="'text-primary'" class="{{ $channelCardClass }}">
+                                <span class="flex size-12 shrink-0 items-center justify-center rounded-2xl shadow-lg transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6 {{ $channel['accent'] }}">
+                                    <x-lucide-phone class="size-5" />
                                 </span>
-                            </span>
-                        </a>
+                                <span class="flex min-w-0 flex-1 flex-col sm:mt-5">
+                                    <span class="text-xs font-semibold tracking-[0.15em] text-muted-foreground uppercase">{{ $channel['label'] }}</span>
+                                    <span class="mt-1 font-semibold break-words text-foreground">
+                                        <span x-show="!copied">{{ $channel['value'] }}</span>
+                                        <span x-show="copied" x-cloak class="text-primary">Copied!</span>
+                                    </span>
+                                    @if ($channel['note'])
+                                        <span class="mt-1 text-sm text-muted-foreground">{{ $channel['note'] }}</span>
+                                    @endif
+                                    <span class="mt-auto inline-flex items-center gap-1 pt-3 text-sm font-medium text-primary sm:pt-4">
+                                        <span x-text="copied ? 'Copied!' : @js($channel['action'])">{{ $channel['action'] }}</span>
+                                        <x-lucide-copy class="size-4" x-show="!copied" />
+                                        <x-lucide-check class="size-4" x-show="copied" x-cloak />
+                                    </span>
+                                </span>
+                            </x-contact.copy-phone>
+                        @elseif ($channel['key'] === 'email')
+                            <x-contact.email-menu :value="$channel['value']" tone="light" placement="bottom" class="h-full [&_button]:h-full [&_button]:w-full">
+                                <span class="{{ $channelCardClass }}">
+                                    <span class="flex size-12 shrink-0 items-center justify-center rounded-2xl shadow-lg transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6 {{ $channel['accent'] }}">
+                                        <x-lucide-mail class="size-5" />
+                                    </span>
+                                    <span class="flex min-w-0 flex-1 flex-col sm:mt-5">
+                                        <span class="text-xs font-semibold tracking-[0.15em] text-muted-foreground uppercase">{{ $channel['label'] }}</span>
+                                        <span class="mt-1 font-semibold break-words text-foreground">
+                                            <span x-show="!copied">{{ $channel['value'] }}</span>
+                                            <span x-show="copied" x-cloak class="text-primary">Copied!</span>
+                                        </span>
+                                        @if ($channel['note'])
+                                            <span class="mt-1 text-sm text-muted-foreground">{{ $channel['note'] }}</span>
+                                        @endif
+                                        <span class="mt-auto inline-flex items-center gap-1 pt-3 text-sm font-medium text-primary sm:pt-4">
+                                            <span x-text="copied ? 'Copied!' : @js($channel['action'])">{{ $channel['action'] }}</span>
+                                            <x-lucide-arrow-up-right class="size-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" x-show="!copied" />
+                                            <x-lucide-check class="size-4" x-show="copied" x-cloak />
+                                        </span>
+                                    </span>
+                                </span>
+                            </x-contact.email-menu>
+                        @else
+                            <a
+                                href="{{ $channel['href'] }}"
+                                @if ($channel['external']) target="_blank" rel="noopener noreferrer" @endif
+                                class="{{ $channelCardClass }}"
+                            >
+                                <span class="flex size-12 shrink-0 items-center justify-center rounded-2xl shadow-lg transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6 {{ $channel['accent'] }}">
+                                    @switch($channel['key'])
+                                        @case('whatsapp') <x-cms.social-icon name="whatsapp" class="size-5" /> @break
+                                        @default <x-lucide-map-pin class="size-5" />
+                                    @endswitch
+                                </span>
+                                <span class="flex min-w-0 flex-1 flex-col sm:mt-5">
+                                    <span class="text-xs font-semibold tracking-[0.15em] text-muted-foreground uppercase">{{ $channel['label'] }}</span>
+                                    <span class="mt-1 font-semibold break-words text-foreground">{{ $channel['value'] }}</span>
+                                    @if ($channel['note'])
+                                        <span class="mt-1 text-sm text-muted-foreground">{{ $channel['note'] }}</span>
+                                    @endif
+                                    <span class="mt-auto inline-flex items-center gap-1 pt-3 text-sm font-medium text-primary sm:pt-4">
+                                        {{ $channel['action'] }} <x-lucide-arrow-up-right class="size-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                                    </span>
+                                </span>
+                            </a>
+                        @endif
                     </li>
                 @endforeach
             </ul>

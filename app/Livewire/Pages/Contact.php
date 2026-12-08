@@ -38,7 +38,7 @@ class Contact extends Component
      *
      * @param  array<string, mixed>  $channels
      * @param  array<string, mixed>  $settings
-     * @return list<array{key: string, label: string, value: string, note: string, href: string, action: string, external: bool, accent: string}>
+     * @return list<array{key: string, label: string, value: string, note: string, href: ?string, action: string, external: bool, accent: string}>
      */
     private function channels(array $channels, array $settings): array
     {
@@ -54,7 +54,7 @@ class Contact extends Component
         return array_values(array_filter([
             $phone !== '' ? [
                 'key' => 'phone', 'label' => 'Call us', 'value' => $phone, 'note' => $channels['phone_note'],
-                'href' => 'tel:'.preg_replace('/\s+/', '', $phone), 'action' => 'Call now', 'external' => false,
+                'href' => null, 'action' => 'Copy number', 'external' => false,
                 'accent' => 'bg-primary text-white shadow-primary/25',
             ] : null,
             $whatsapp !== '' ? [
@@ -64,7 +64,7 @@ class Contact extends Component
             ] : null,
             $email !== '' ? [
                 'key' => 'email', 'label' => 'Email', 'value' => $email, 'note' => $channels['email_note'],
-                'href' => 'mailto:'.$email, 'action' => 'Write to us', 'external' => false,
+                'href' => null, 'action' => 'Write to us', 'external' => false,
                 'accent' => 'bg-gold text-white shadow-gold/25',
             ] : null,
             $address !== '' ? [
