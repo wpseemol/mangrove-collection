@@ -19,7 +19,11 @@
         @endphp
         <li
             wire:key="cart-item-{{ $item['variant_id'] }}"
-            @class(['flex items-start', $compact ? 'gap-2.5 p-3' : 'gap-3 p-5'])
+            @class([
+                'flex items-start transition-colors duration-200',
+                $compact ? 'gap-2.5 p-3' : 'gap-3 p-5',
+                $checked ? 'bg-brand/10' : 'bg-transparent',
+            ])
         >
             <button
                 type="button"
@@ -27,10 +31,10 @@
                 aria-pressed="{{ $checked ? 'true' : 'false' }}"
                 aria-label="{{ $checked ? 'Deselect' : 'Select' }} {{ $item['name'] }}"
                 @class([
-                    'mt-1 flex size-6 shrink-0 items-center justify-center rounded-full border transition-colors',
+                    'mt-1 flex size-6 shrink-0 items-center justify-center rounded-full border transition-colors duration-200',
                     $checked
-                        ? 'border-primary bg-primary text-primary-foreground'
-                        : 'border-input bg-card text-transparent hover:border-primary/50',
+                        ? 'border-brand bg-brand text-brand-foreground'
+                        : 'border-input bg-card text-transparent hover:border-brand/50',
                 ])
             >
                 <x-lucide-check class="size-3.5" stroke-width="3" />
@@ -39,30 +43,24 @@
                 href="{{ Catalog::productUrl($item['slug']) }}"
                 wire:navigate
                 @class([
-                    'relative shrink-0 overflow-hidden rounded-xl border bg-muted',
+                    'relative shrink-0 overflow-hidden rounded-xl border bg-muted transition-colors duration-200',
                     $compact ? 'size-16' : 'size-20 sm:size-24',
-                    ! $checked ? 'opacity-60' : '',
+                    $checked ? 'border-brand/40' : 'border-border',
                 ])
                 @if ($compact) x-on:click="open = false" @endif
             >
                 <x-remote-image :src="$item['image']" :alt="$item['name']" :sizes="$compact ? '64px' : '96px'" />
-                @if ($checked)
-                    <span class="absolute top-1 left-1 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm ring-2 ring-background">
-                        <x-lucide-check class="size-3" stroke-width="3" />
-                    </span>
-                @endif
             </a>
             <div @class([
                 'flex min-w-0 flex-1',
                 $compact ? 'flex-col gap-2' : 'flex-col gap-3 sm:flex-row sm:items-center',
-                ! $checked ? 'opacity-60' : '',
             ])>
                 <div class="min-w-0 flex-1">
                     <a
                         href="{{ Catalog::productUrl($item['slug']) }}"
                         wire:navigate
                         @class([
-                            'font-bangla line-clamp-2 text-foreground hover:text-primary',
+                            'font-bangla line-clamp-2 text-foreground hover:text-brand',
                             $compact ? 'text-sm' : 'text-[15px]',
                         ])
                         @if ($compact) x-on:click="open = false" @endif
@@ -72,7 +70,11 @@
                     @if ($item['variant_title'])
                         <p class="mt-0.5 text-xs text-muted-foreground">{{ $item['variant_title'] }}</p>
                     @endif
-                    <p @class(['font-medium text-primary', $compact ? 'mt-0.5 text-xs' : 'mt-1 text-sm'])>
+                    <p @class([
+                        'font-medium transition-colors duration-200',
+                        $compact ? 'mt-0.5 text-xs' : 'mt-1 text-sm',
+                        $checked ? 'text-brand' : 'text-primary',
+                    ])>
                         {{ Site::price($item['price']) }}
                     </p>
                 </div>
@@ -86,8 +88,9 @@
                         wire:model.live.debounce.300ms="quantities.{{ $item['variant_id'] }}"
                     />
                     <span @class([
-                        'font-semibold text-foreground',
+                        'font-semibold transition-colors duration-200',
                         $compact ? 'text-sm' : 'w-24 text-right text-sm',
+                        $checked ? 'text-brand' : 'text-foreground',
                     ])>
                         {{ Site::price($item['price'] * $item['quantity']) }}
                     </span>
@@ -95,7 +98,7 @@
                         type="button"
                         aria-label="Remove {{ $item['name'] }}"
                         wire:click="remove({{ $item['variant_id'] }})"
-                        class="flex size-8 items-center justify-center rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                        class="flex size-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                     >
                         <x-lucide-trash-2 class="size-4" />
                     </button>

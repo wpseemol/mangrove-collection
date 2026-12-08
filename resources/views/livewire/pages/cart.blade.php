@@ -28,7 +28,7 @@
                                 <button
                                     type="button"
                                     wire:click="{{ $allSelected ? 'deselectAll' : 'selectAll' }}"
-                                    class="font-medium text-primary hover:underline"
+                                    class="font-medium text-brand hover:underline"
                                 >
                                     {{ $allSelected ? 'Deselect all' : 'Select all' }}
                                 </button>
@@ -42,62 +42,83 @@
                     @include('partials.cart-lines', ['items' => $items, 'selectedIds' => $selectedIds, 'compact' => false])
                 </div>
 
-                @if ($hasSelected)
-                    <aside class="h-fit space-y-5 rounded-2xl border bg-card p-6 lg:sticky lg:top-32">
-                        <h2 class="font-heading text-xl font-semibold text-foreground">Order summary</h2>
+                <div
+                    class="relative min-h-48 lg:sticky lg:top-32"
+                    wire:key="order-aside-{{ $hasSelected ? 'on' : 'off' }}"
+                    x-data="{ hasSelected: @js($hasSelected) }"
+                >
+                    @if ($hasSelected)
+                        <aside
+                            x-show="hasSelected"
+                            x-transition:enter="transition ease-out duration-300"
+                            x-transition:enter-start="translate-x-6 opacity-0"
+                            x-transition:enter-end="translate-x-0 opacity-100"
+                            x-transition:leave="transition ease-in duration-200"
+                            x-transition:leave-start="translate-x-0 opacity-100"
+                            x-transition:leave-end="translate-x-6 opacity-0"
+                            class="h-fit space-y-5 rounded-2xl border border-brand/20 bg-card p-6"
+                        >
+                            <h2 class="font-heading text-xl font-semibold text-foreground">Order summary</h2>
 
-                        @if ($threshold)
-                            <div class="space-y-2 rounded-xl bg-secondary p-4">
-                                <p class="flex items-center gap-2 text-sm font-medium text-primary">
-                                    <x-lucide-truck class="size-4" />
-                                    {{ $remaining > 0 ? 'Add '.Site::price($remaining).' more for free delivery' : "You've unlocked free delivery!" }}
-                                </p>
-                                <div class="h-1.5 overflow-hidden rounded-full bg-card">
-                                    <div class="h-full rounded-full bg-primary transition-all" style="width: {{ $progress }}%"></div>
+                            @if ($threshold)
+                                <div class="space-y-2 rounded-xl bg-secondary p-4">
+                                    <p class="flex items-center gap-2 text-sm font-medium text-brand">
+                                        <x-lucide-truck class="size-4" />
+                                        {{ $remaining > 0 ? 'Add '.Site::price($remaining).' more for free delivery' : "You've unlocked free delivery!" }}
+                                    </p>
+                                    <div class="h-1.5 overflow-hidden rounded-full bg-card">
+                                        <div class="h-full rounded-full bg-brand transition-all duration-300" style="width: {{ $progress }}%"></div>
+                                    </div>
+                                </div>
+                            @endif
+
+                            <div class="space-y-2 text-sm">
+                                <div class="flex justify-between">
+                                    <span class="text-muted-foreground">
+                                        Subtotal
+                                        @if ($lineCount > 1)
+                                            <span class="text-xs">({{ $selectedCount }} item{{ $selectedCount === 1 ? '' : 's' }})</span>
+                                        @endif
+                                    </span>
+                                    <span class="font-medium text-foreground">{{ Site::price($subtotal) }}</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="text-muted-foreground">Delivery</span>
+                                    <span class="text-muted-foreground">Calculated at checkout</span>
                                 </div>
                             </div>
-                        @endif
-
-                        <div class="space-y-2 text-sm">
-                            <div class="flex justify-between">
-                                <span class="text-muted-foreground">
-                                    Subtotal
-                                    @if ($lineCount > 1)
-                                        <span class="text-xs">({{ $selectedCount }} item{{ $selectedCount === 1 ? '' : 's' }})</span>
-                                    @endif
-                                </span>
-                                <span class="font-medium text-foreground">{{ Site::price($subtotal) }}</span>
+                            <x-ui.separator />
+                            <div class="flex justify-between text-base font-semibold text-foreground">
+                                <span>Estimated total</span>
+                                <span class="text-brand">{{ Site::price($subtotal) }}</span>
                             </div>
-                            <div class="flex justify-between">
-                                <span class="text-muted-foreground">Delivery</span>
-                                <span class="text-muted-foreground">Calculated at checkout</span>
-                            </div>
-                        </div>
-                        <x-ui.separator />
-                        <div class="flex justify-between text-base font-semibold text-foreground">
-                            <span>Estimated total</span>
-                            <span>{{ Site::price($subtotal) }}</span>
-                        </div>
-                        <x-ui.button size="lg" class="w-full" :href="route('checkout')" wire:navigate>
-                            Proceed to checkout <x-lucide-arrow-right />
-                        </x-ui.button>
-                        <x-ui.button variant="ghost" class="w-full" :href="route('shop')" wire:navigate>Continue shopping</x-ui.button>
-                        <p class="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
-                            <x-lucide-shield-check class="size-3.5" /> Safe &amp; secure checkout
-                        </p>
-                    </aside>
-                @else
-                    <aside class="h-fit space-y-3 rounded-2xl border border-dashed bg-card p-6 text-center lg:sticky lg:top-32">
-                        <span class="mx-auto flex size-12 items-center justify-center rounded-full bg-secondary text-primary">
-                            <x-lucide-circle-check class="size-6" />
-                        </span>
-                        <h2 class="font-heading text-lg font-semibold text-foreground">Select products</h2>
-                        <p class="text-sm text-muted-foreground">
-                            Tick the items you want to buy. The order summary will appear here.
-                        </p>
-                        <x-ui.button variant="ghost" class="w-full" :href="route('shop')" wire:navigate>Continue shopping</x-ui.button>
-                    </aside>
-                @endif
+                            <x-ui.button size="lg" class="w-full" :href="route('checkout')" wire:navigate>
+                                Proceed to checkout <x-lucide-arrow-right />
+                            </x-ui.button>
+                            <x-ui.button variant="ghost" class="w-full" :href="route('shop')" wire:navigate>Continue shopping</x-ui.button>
+                            <p class="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
+                                <x-lucide-shield-check class="size-3.5" /> Safe &amp; secure checkout
+                            </p>
+                        </aside>
+                    @else
+                        <aside
+                            x-show="! hasSelected"
+                            x-transition:enter="transition ease-out duration-300"
+                            x-transition:enter-start="translate-x-6 opacity-0"
+                            x-transition:enter-end="translate-x-0 opacity-100"
+                            class="h-fit space-y-3 rounded-2xl border border-dashed bg-card p-6 text-center"
+                        >
+                            <span class="mx-auto flex size-12 items-center justify-center rounded-full bg-brand/10 text-brand">
+                                <x-lucide-circle-check class="size-6" />
+                            </span>
+                            <h2 class="font-heading text-lg font-semibold text-foreground">Select products</h2>
+                            <p class="text-sm text-muted-foreground">
+                                Tick the items you want to buy. The order summary will appear here.
+                            </p>
+                            <x-ui.button variant="ghost" class="w-full" :href="route('shop')" wire:navigate>Continue shopping</x-ui.button>
+                        </aside>
+                    @endif
+                </div>
             </div>
         @endif
     </div>
