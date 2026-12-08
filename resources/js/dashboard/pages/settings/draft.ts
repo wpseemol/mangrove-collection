@@ -146,5 +146,16 @@ export function validateField(field: FieldDef, value: DraftValue): Errors {
 }
 
 export function validateDraft(fields: FieldDef[], draft: Draft): Errors {
-  return fields.reduce<Errors>((errors, field) => ({ ...errors, ...validateField(field, draft[field.key]) }), {})
+  const errors = fields.reduce<Errors>((all, field) => ({ ...all, ...validateField(field, draft[field.key]) }), {})
+
+  if (fields.some((field) => field.key === 'mail_mailer') && String(draft.mail_mailer ?? '') === 'smtp') {
+    if (!String(draft.mail_host ?? '').trim()) {
+      errors.mail_host = 'Enter the SMTP host when Delivery is set to SMTP server.'
+    }
+    if (!String(draft.mail_from_address ?? '').trim()) {
+      errors.mail_from_address = 'Enter the from address when Delivery is set to SMTP server.'
+    }
+  }
+
+  return errors
 }

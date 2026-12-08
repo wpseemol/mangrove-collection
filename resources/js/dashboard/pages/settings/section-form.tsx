@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils'
 import { changedPayload, toDraft, validateDraft, validateField, type Draft, type DraftValue, type Errors } from './draft'
 import type { SectionDef } from './sections'
 import { MailPresets } from './mail-presets'
+import { MailStatus } from './mail-status'
 import { SettingField } from './setting-field'
 import { SignInStatus } from './sign-in-status'
 import { TestDelivery } from './test-delivery'
@@ -105,7 +106,12 @@ export function SectionForm({
         </div>
 
         {section.extra === 'whatsapp-preview' && <WhatsAppPreview draft={draft} valid={whatsappValid} />}
-        {section.extra === 'test-mail' && <TestDelivery channel="mail" />}
+        {section.extra === 'test-mail' && (
+          <div className="grid content-start gap-4">
+            <MailStatus draft={draft} />
+            <TestDelivery channel="mail" />
+          </div>
+        )}
         {section.extra === 'test-sms' && <TestDelivery channel="sms" />}
         {section.extra === 'sign-in-status' && <SignInStatus draft={draft} />}
       </div>

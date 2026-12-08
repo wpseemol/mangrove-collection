@@ -191,23 +191,30 @@ class SettingsService
             'services.google.redirect' => $this->get('google_redirect_uri'),
         ]);
 
-        if ($this->get('mail_mailer') === 'smtp' && $this->filled('mail_host')) {
+        $mailer = $this->get('mail_mailer') ?: 'log';
+
+        if ($mailer === 'smtp' && $this->filled('mail_host')) {
             $encryption = $this->get('mail_encryption');
 
             config([
                 'mail.default' => 'smtp',
+                'mail.mailers.smtp.transport' => 'smtp',
                 'mail.mailers.smtp.host' => $this->get('mail_host'),
-                'mail.mailers.smtp.port' => $this->get('mail_port'),
+                'mail.mailers.smtp.port' => (int) ($this->get('mail_port') ?: 587),
                 'mail.mailers.smtp.username' => $this->get('mail_username'),
                 'mail.mailers.smtp.password' => $this->get('mail_password'),
                 'mail.mailers.smtp.scheme' => $encryption === 'ssl' ? 'smtps' : 'smtp',
+                'mail.mailers.smtp.timeout' => 30,
             ]);
+        } else {
+            // Explicitly leave SMTP so a previous smtp save (or .env) cannot keep sending.
+            config(['mail.default' => 'log']);
         }
 
         if ($this->filled('mail_from_address')) {
             config([
                 'mail.from.address' => $this->get('mail_from_address'),
-                'mail.from.name' => $this->get('mail_from_name'),
+                'mail.from.name' => $this->get('mail_from_name') ?: config('app.name'),
             ]);
         }
 

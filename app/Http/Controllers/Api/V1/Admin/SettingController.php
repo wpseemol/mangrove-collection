@@ -63,13 +63,29 @@ class SettingController extends Controller
     {
         $request->validate(['to' => ['required', 'email', 'max:255']]);
 
+        $mailer = $this->settings->get('mail_mailer') ?: 'log';
+
+        if ($mailer === 'smtp') {
+            if (! $this->settings->filled('mail_host') || ! $this->settings->filled('mail_from_address')) {
+                return response()->json([
+                    'message' => 'Save an SMTP host and from address in Email settings before sending a test.',
+                ], 422);
+            }
+        }
+
         try {
             Notification::route('mail', $request->string('to'))->notifyNow(new TestMail);
         } catch (Throwable $e) {
             return response()->json(['message' => 'Mail could not be sent: '.$e->getMessage()], 422);
         }
 
-        return response()->json(['message' => 'Test email sent.']);
+        if ($mailer === 'log') {
+            return response()->json([
+                'message' => 'Test recorded in the application log. Switch Delivery to SMTP and save credentials to send real email.',
+            ]);
+        }
+
+        return response()->json(['message' => 'Test email sent. Check the inbox (and spam folder).']);
     }
 
     public function testSms(Request $request, SmsService $sms): JsonResponse

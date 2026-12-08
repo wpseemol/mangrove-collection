@@ -188,4 +188,59 @@ class SettingsTest extends TestCase
             && $request['number'] === '01700000000'
             && $request['senderid'] === 'MANGROVE');
     }
+
+    public function test_admin_can_send_a_log_mailer_test_and_managers_cannot(): void
+    {
+        Sanctum::actingAs(User::factory()->admin()->create());
+
+        $this->postJson('/api/v1/admin/settings/test-mail', ['to' => 'owner@example.com'])
+            ->assertOk()
+            ->assertJsonPath('message', 'Test recorded in the application log. Switch Delivery to SMTP and save credentials to send real email.');
+
+        Sanctum::actingAs(User::factory()->manager()->create());
+
+        $this->postJson('/api/v1/admin/settings/test-mail', ['to' => 'owner@example.com'])->assertForbidden();
+    }
+
+    public function test_smtp_requires_host_and_from_address(): void
+    {
+        Sanctum::actingAs(User::factory()->admin()->create());
+
+        $this->putJson('/api/v1/admin/settings', ['settings' => [
+            'mail_mailer' => 'smtp',
+            'mail_host' => '',
+            'mail_from_address' => '',
+        ]])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['settings.mail_host', 'settings.mail_from_address']);
+
+        // Bypass form validation to simulate an incomplete saved SMTP state for the test endpoint.
+        app(SettingsService::class)->update(['mail_mailer' => 'smtp']);
+
+        $this->postJson('/api/v1/admin/settings/test-mail', ['to' => 'owner@example.com'])
+            ->assertUnprocessable()
+            ->assertJsonPath('message', 'Save an SMTP host and from address in Email settings before sending a test.');
+    }
+
+    public function test_switching_mailer_to_log_stops_using_smtp(): void
+    {
+        Sanctum::actingAs(User::factory()->admin()->create());
+
+        $this->putJson('/api/v1/admin/settings', ['settings' => [
+            'mail_mailer' => 'smtp',
+            'mail_host' => 'smtp.mailgun.org',
+            'mail_port' => 587,
+            'mail_encryption' => 'tls',
+            'mail_from_address' => 'shop@mangrove-collection.com',
+            'mail_password' => 'secret',
+        ]])->assertOk();
+
+        $this->assertSame('smtp', config('mail.default'));
+
+        $this->putJson('/api/v1/admin/settings', ['settings' => [
+            'mail_mailer' => 'log',
+        ]])->assertOk();
+
+        $this->assertSame('log', config('mail.default'));
+    }
 }

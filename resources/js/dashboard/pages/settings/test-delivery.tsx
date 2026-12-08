@@ -14,7 +14,7 @@ import { selectUser } from '@/stores/auth'
 const CHANNELS = {
   mail: {
     title: 'Send a test email',
-    description: 'Uses the saved settings, so save your changes first.',
+    description: 'Uses saved Email settings only. Save first, then send to confirm SMTP credentials.',
     label: 'Send to',
     field: 'to',
     type: 'email',

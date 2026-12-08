@@ -288,12 +288,13 @@ export const SECTIONS: SectionDef[] = [
   {
     id: 'mail',
     title: 'Email',
-    description: 'Outgoing email for password resets and order notifications.',
+    description: 'Admin-only SMTP credentials for password resets and order notifications. Replace the password anytime to rotate credentials.',
     icon: Mail,
     extra: 'test-mail',
     cards: [
       {
         title: 'SMTP server',
+        description: 'Pick a provider preset, enter the mailbox username and password (or app password), then save and send a test.',
         fields: [
           {
             key: 'mail_mailer',
@@ -314,10 +315,10 @@ export const SECTIONS: SectionDef[] = [
               { value: 'none', label: 'None' },
             ],
           },
-          { key: 'mail_host', label: 'Host', kind: 'text', max: 255, placeholder: 'mail.mangrove-collection.com' },
+          { key: 'mail_host', label: 'Host', kind: 'text', max: 255, placeholder: 'smtp.gmail.com' },
           { key: 'mail_port', label: 'Port', kind: 'number', min: 1, max: 65535, integer: true },
-          { key: 'mail_username', label: 'Username', kind: 'text', max: 255 },
-          { key: 'mail_password', label: 'Password', kind: 'secret' },
+          { key: 'mail_username', label: 'Username', kind: 'text', max: 255, placeholder: 'you@gmail.com' },
+          { key: 'mail_password', label: 'Password / app password', kind: 'secret' },
           { key: 'mail_from_address', label: 'From address', kind: 'email', placeholder: 'no-reply@mangrove-collection.com' },
           { key: 'mail_from_name', label: 'From name', kind: 'text', max: 100 },
         ],
