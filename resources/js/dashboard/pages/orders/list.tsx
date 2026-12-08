@@ -11,6 +11,7 @@ import {
   Plus,
   Search,
   ShoppingCart,
+  Table2,
   Trash2,
   Truck,
   X,
@@ -21,6 +22,7 @@ import { toast } from 'sonner'
 
 import { CopyableText } from '@/components/copyable-text'
 import { PageHeader } from '@/components/layout/page-header'
+import { TablePrintDialog } from '@/components/orders/table-print-dialog'
 import { StatusBadge } from '@/components/status-badge'
 import {
   AlertDialog,
@@ -91,6 +93,7 @@ export function OrdersPage() {
   const [search, setSearch] = useState(q)
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [confirmDelete, setConfirmDelete] = useState<number[] | null>(null)
+  const [tablePrintOpen, setTablePrintOpen] = useState(false)
 
   const updateParams = (changes: Record<string, string | null>) => {
     const next = new URLSearchParams(params)
@@ -181,7 +184,7 @@ export function OrdersPage() {
     <>
       <PageHeader
         title="Orders"
-        description="Move each order along as you pack, ship and deliver it. Select orders to print invoices or a delivery sheet."
+        description="Move each order along as you pack, ship and deliver it. Select orders to print invoices, a delivery sheet, or a custom table."
         descriptionClassName="hidden sm:block"
         actions={
           <Button asChild className="w-full sm:w-auto">
@@ -266,6 +269,9 @@ export function OrdersPage() {
               <Button size="sm" variant="outline" onClick={() => openPrint(selectedIds, 'delivery')}>
                 <Truck /> Delivery sheet
               </Button>
+              <Button size="sm" variant="outline" onClick={() => setTablePrintOpen(true)}>
+                <Table2 /> Print table
+              </Button>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button size="sm" variant="outline" disabled={bulkStatus.isPending}>
@@ -301,6 +307,9 @@ export function OrdersPage() {
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => openPrint(selectedIds, 'delivery')}>
                   <Truck /> Delivery sheet
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setTablePrintOpen(true)}>
+                  <Table2 /> Print table
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuLabel>Mark selected as</DropdownMenuLabel>
@@ -529,6 +538,8 @@ export function OrdersPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <TablePrintDialog open={tablePrintOpen} onOpenChange={setTablePrintOpen} orderIds={selectedIds} />
     </>
   )
 }

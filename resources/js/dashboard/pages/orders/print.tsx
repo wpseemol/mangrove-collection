@@ -1,13 +1,21 @@
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, FileText, Loader2, Printer, Truck, X } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { ArrowLeft, FileText, Loader2, Printer, Table2, Truck, X } from 'lucide-react'
+import { useEffect, useMemo, useRef } from 'react'
 import { Link, useSearchParams } from 'react-router'
 
 import { Button } from '@/components/ui/button'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { api, errorMessage } from '@/lib/api'
 import { formatDate, formatPrice } from '@/lib/format'
-import { ORDER_STATUS_LABEL, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL, type PrintKind } from '@/lib/orders'
+import {
+  ORDER_STATUS_LABEL,
+  PAYMENT_METHOD_LABEL,
+  PAYMENT_STATUS_LABEL,
+  parseTablePrintColumns,
+  TABLE_PRINT_COLUMNS,
+  type PrintKind,
+  type TablePrintColumn,
+} from '@/lib/orders'
 import { ordersQueryKey, usePublicSettings } from '@/lib/queries'
 import type { Order } from '@/lib/types'
 import { cn } from '@/lib/utils'
@@ -19,6 +27,19 @@ const amountToCollect = (order: Order) => (order.payment_status === 'paid' || or
 
 const addressLine = (address: Order['shipping_address']) => [address.full_address, address.landmark, address.zone, address.city, address.region].filter(Boolean).join(', ')
 
+const PRINT_KINDS: { value: PrintKind; label: string; short: string; icon: typeof FileText }[] = [
+  { value: 'invoice', label: 'Invoice', short: 'invoice', icon: FileText },
+  { value: 'delivery', label: 'Delivery', short: 'delivery slip', icon: Truck },
+  { value: 'table', label: 'Table', short: 'table', icon: Table2 },
+]
+
+function printKindFromParam(value: string | null): PrintKind {
+  if (value === 'delivery' || value === 'table') {
+    return value
+  }
+  return 'invoice'
+}
+
 /** Phones often block auto print; coarse pointers / narrow viewports need a tap. */
 function canAutoPrint(): boolean {
   if (typeof window === 'undefined') return false
@@ -28,7 +49,9 @@ function canAutoPrint(): boolean {
 export function OrderPrintPage() {
   const [params, setParams] = useSearchParams()
   const isMobile = useIsMobile()
-  const kind: PrintKind = params.get('type') === 'delivery' ? 'delivery' : 'invoice'
+  const kind = printKindFromParam(params.get('type'))
+  const colsParam = params.get('cols')
+  const cols = useMemo(() => parseTablePrintColumns(colsParam), [colsParam])
   const ids = (params.get('ids') ?? '')
     .split(',')
     .map(Number)
@@ -53,8 +76,10 @@ export function OrderPrintPage() {
 
   const printed = useRef(false)
   const ready = Boolean(orders && !settings.isPending)
+  const kindMeta = PRINT_KINDS.find((item) => item.value === kind) ?? PRINT_KINDS[0]
+
   useEffect(() => {
-    document.title = `${kind === 'invoice' ? 'Invoices' : 'Delivery sheet'} – ${store.name}`
+    document.title = `${kind === 'invoice' ? 'Invoices' : kind === 'delivery' ? 'Delivery sheet' : 'Order table'} – ${store.name}`
     if (!ready || printed.current || !canAutoPrint()) return
     printed.current = true
     // Give images (logo, product thumbnails) a moment to load before the print dialog opens.
@@ -90,20 +115,23 @@ export function OrderPrintPage() {
             <span className="font-semibold">{ids.length}</span> order{ids.length === 1 ? '' : 's'}
           </p>
           <div className="flex rounded-md border p-0.5">
-            {(['invoice', 'delivery'] as const).map((value) => (
+            {PRINT_KINDS.map((item) => (
               <Button
-                key={value}
+                key={item.value}
                 size="sm"
-                variant={kind === value ? 'secondary' : 'ghost'}
+                variant={kind === item.value ? 'secondary' : 'ghost'}
                 className="px-2 sm:px-3"
                 onClick={() => {
                   const next = new URLSearchParams(params)
-                  next.set('type', value)
+                  next.set('type', item.value)
+                  if (item.value === 'table' && !next.get('cols')) {
+                    next.set('cols', cols.join(','))
+                  }
                   setParams(next, { replace: true })
                 }}
               >
-                {value === 'invoice' ? <FileText /> : <Truck />}
-                <span className="hidden sm:inline">{value === 'invoice' ? 'Invoice' : 'Delivery'}</span>
+                <item.icon />
+                <span className="hidden sm:inline">{item.label}</span>
               </Button>
             ))}
           </div>
@@ -114,7 +142,7 @@ export function OrderPrintPage() {
         <div className="border-t px-3 py-2 sm:hidden">
           <Button className="w-full" onClick={() => window.print()} disabled={!ready}>
             <Printer />
-            {ready ? `Print ${kind === 'invoice' ? 'invoice' : 'delivery slip'}` : 'Preparing…'}
+            {ready ? `Print ${kindMeta.short}` : 'Preparing…'}
           </Button>
           <p className="mt-2 text-center text-[11px] text-muted-foreground">
             On a phone, choose your printer or “Save as PDF” in the system share sheet.
@@ -138,8 +166,10 @@ export function OrderPrintPage() {
           </Message>
         ) : kind === 'invoice' ? (
           orders.map((order) => <Invoice key={order.id} order={order} store={store} />)
-        ) : (
+        ) : kind === 'delivery' ? (
           <DeliverySheet orders={orders} store={store} />
+        ) : (
+          <OrdersTable orders={orders} store={store} cols={cols} />
         )}
       </div>
     </div>
@@ -396,5 +426,88 @@ function DeliverySlip({ order, store }: { order: Order; store: Store }) {
         </p>
       </div>
     </div>
+  )
+}
+
+function productsLine(order: Order): string {
+  if (!order.items?.length) {
+    return '—'
+  }
+
+  return order.items
+    .map((item) => `${item.quantity} × ${item.product_name}${item.variant_title ? ` (${item.variant_title})` : ''}`)
+    .join(', ')
+}
+
+function tableCellValue(order: Order, column: TablePrintColumn): string {
+  switch (column) {
+    case 'order_number':
+      return order.order_number
+    case 'products':
+      return productsLine(order)
+    case 'location':
+      return addressLine(order.shipping_address) || '—'
+    case 'phone':
+      return order.shipping_address.phone || order.customer.phone || '—'
+    case 'customer_name':
+      return order.shipping_address.name || order.customer.name || '—'
+    case 'status':
+      return ORDER_STATUS_LABEL[order.status]
+    case 'payment':
+      return `${PAYMENT_METHOD_LABEL[order.payment_method]} (${PAYMENT_STATUS_LABEL[order.payment_status]})`
+    case 'total':
+      return formatPrice(order.total, order.currency)
+    case 'collect': {
+      const due = amountToCollect(order)
+      return due > 0 ? formatPrice(due, order.currency) : 'Paid'
+    }
+    case 'note':
+      return order.customer_note?.trim() || '—'
+    case 'date':
+      return formatDate(order.created_at)
+  }
+}
+
+function OrdersTable({ orders, store, cols }: { orders: Order[]; store: Store; cols: TablePrintColumn[] }) {
+  const columns = TABLE_PRINT_COLUMNS.filter((column) => cols.includes(column.key))
+
+  return (
+    <article className="mb-6 bg-white p-4 text-xs shadow-sm sm:p-8 print:mb-0 print:p-0 print:shadow-none">
+      <StoreHeader store={store} title="Order table" subtitle={`${formatDate(new Date().toISOString())} · ${orders.length} order${orders.length === 1 ? '' : 's'}`} />
+
+      <div className="mt-4 overflow-x-auto print:overflow-visible">
+        <table className="w-full min-w-[36rem] border-collapse print:min-w-0">
+          <thead>
+            <tr className="bg-neutral-100 text-left text-[10px] tracking-wider text-neutral-600 uppercase">
+              <th className="border border-neutral-300 px-2 py-1.5">#</th>
+              {columns.map((column) => (
+                <th key={column.key} className="border border-neutral-300 px-2 py-1.5">
+                  {column.label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {orders.map((order, index) => (
+              <tr key={order.id} className="break-inside-avoid align-top">
+                <td className="border border-neutral-300 px-2 py-2 text-neutral-500">{index + 1}</td>
+                {columns.map((column) => (
+                  <td
+                    key={column.key}
+                    className={cn(
+                      'border border-neutral-300 px-2 py-2 wrap-break-word',
+                      (column.key === 'order_number' || column.key === 'phone') && 'font-mono font-semibold whitespace-nowrap',
+                      (column.key === 'total' || column.key === 'collect') && 'text-right font-semibold whitespace-nowrap tabular-nums',
+                    )}
+                  >
+                    {tableCellValue(order, column.key)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </article>
   )
 }

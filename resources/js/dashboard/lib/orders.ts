@@ -109,11 +109,82 @@ export function useDeleteOrders() {
   })
 }
 
-export type PrintKind = 'invoice' | 'delivery'
+export type PrintKind = 'invoice' | 'delivery' | 'table'
 
-/** Opens printable invoices or a delivery sheet. Desktop uses a new tab; phones stay in the same tab (popups are unreliable). */
-export function openPrint(ids: number[], kind: PrintKind) {
+export type TablePrintColumn =
+  | 'order_number'
+  | 'products'
+  | 'location'
+  | 'phone'
+  | 'customer_name'
+  | 'status'
+  | 'payment'
+  | 'total'
+  | 'collect'
+  | 'note'
+  | 'date'
+
+export const TABLE_PRINT_COLUMNS: { key: TablePrintColumn; label: string; defaultOn: boolean }[] = [
+  { key: 'order_number', label: 'Order ID', defaultOn: true },
+  { key: 'products', label: 'Products', defaultOn: true },
+  { key: 'location', label: 'Location', defaultOn: true },
+  { key: 'phone', label: 'Phone', defaultOn: true },
+  { key: 'customer_name', label: 'Customer name', defaultOn: false },
+  { key: 'status', label: 'Status', defaultOn: false },
+  { key: 'payment', label: 'Payment', defaultOn: false },
+  { key: 'total', label: 'Total', defaultOn: false },
+  { key: 'collect', label: 'Amount to collect', defaultOn: false },
+  { key: 'note', label: 'Customer note', defaultOn: false },
+  { key: 'date', label: 'Order date', defaultOn: false },
+]
+
+const TABLE_PRINT_COLUMN_KEYS = new Set(TABLE_PRINT_COLUMNS.map((column) => column.key))
+const TABLE_PRINT_COLS_STORAGE_KEY = 'dashboard.orders.table-print-cols'
+
+export function defaultTablePrintColumns(): TablePrintColumn[] {
+  return TABLE_PRINT_COLUMNS.filter((column) => column.defaultOn).map((column) => column.key)
+}
+
+export function parseTablePrintColumns(value: string | null | undefined): TablePrintColumn[] {
+  if (!value) {
+    return defaultTablePrintColumns()
+  }
+
+  const cols = value
+    .split(',')
+    .map((part) => part.trim())
+    .filter((part): part is TablePrintColumn => TABLE_PRINT_COLUMN_KEYS.has(part as TablePrintColumn))
+
+  return cols.length > 0 ? cols : defaultTablePrintColumns()
+}
+
+export function loadTablePrintColumns(): TablePrintColumn[] {
+  try {
+    return parseTablePrintColumns(window.localStorage.getItem(TABLE_PRINT_COLS_STORAGE_KEY))
+  } catch {
+    return defaultTablePrintColumns()
+  }
+}
+
+export function saveTablePrintColumns(cols: TablePrintColumn[]): void {
+  const next = cols.filter((col) => TABLE_PRINT_COLUMN_KEYS.has(col))
+  try {
+    window.localStorage.setItem(TABLE_PRINT_COLS_STORAGE_KEY, (next.length ? next : defaultTablePrintColumns()).join(','))
+  } catch {
+    // Ignore private-mode / quota failures; print still works with the chosen columns.
+  }
+}
+
+/** Opens printable invoices, a delivery sheet, or a custom table. Desktop uses a new tab; phones stay in the same tab. */
+export function openPrint(ids: number[], kind: PrintKind, cols?: TablePrintColumn[]) {
   const params = new URLSearchParams({ type: kind, ids: ids.join(',') })
+
+  if (kind === 'table') {
+    const selected = cols?.length ? cols : loadTablePrintColumns()
+    saveTablePrintColumns(selected)
+    params.set('cols', selected.join(','))
+  }
+
   const url = `${DASHBOARD_BASENAME}/orders/print?${params}`
   const preferSameTab = window.matchMedia('(max-width: 767px), (pointer: coarse)').matches
 
