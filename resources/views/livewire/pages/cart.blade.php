@@ -1,5 +1,4 @@
 @php
-    use App\Support\Catalog;
     use App\Support\Site;
 
     $remaining = $threshold ? $threshold - $subtotal : 0;
@@ -26,38 +25,7 @@
                             Clear cart
                         </button>
                     </div>
-                    <ul class="divide-y">
-                        @foreach ($items as $item)
-                            <li wire:key="cart-item-{{ $item['variant_id'] }}" class="flex gap-4 p-5">
-                                <a href="{{ Catalog::productUrl($item['slug']) }}" wire:navigate class="relative size-20 shrink-0 overflow-hidden rounded-xl border bg-muted sm:size-24">
-                                    <x-remote-image :src="$item['image']" :alt="$item['name']" sizes="96px" />
-                                </a>
-                                <div class="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-center">
-                                    <div class="min-w-0 flex-1">
-                                        <a href="{{ Catalog::productUrl($item['slug']) }}" wire:navigate class="font-bangla line-clamp-2 text-[15px] text-foreground hover:text-primary">
-                                            {{ $item['name'] }}
-                                        </a>
-                                        @if ($item['variant_title'])
-                                            <p class="mt-0.5 text-xs text-muted-foreground">{{ $item['variant_title'] }}</p>
-                                        @endif
-                                        <p class="mt-1 text-sm font-medium text-primary">{{ Site::price($item['price']) }}</p>
-                                    </div>
-                                    <div class="flex items-center gap-4">
-                                        <x-quantity-input size="sm" :max="$item['stock']" wire:model.live.debounce.300ms="quantities.{{ $item['variant_id'] }}" />
-                                        <span class="w-24 text-right text-sm font-semibold text-foreground">{{ Site::price($item['price'] * $item['quantity']) }}</span>
-                                        <button
-                                            type="button"
-                                            aria-label="Remove {{ $item['name'] }}"
-                                            wire:click="remove({{ $item['variant_id'] }})"
-                                            class="flex size-8 items-center justify-center rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                                        >
-                                            <x-lucide-trash-2 class="size-4" />
-                                        </button>
-                                    </div>
-                                </div>
-                            </li>
-                        @endforeach
-                    </ul>
+                    @include('partials.cart-lines', ['items' => $items, 'compact' => false])
                 </div>
 
                 <aside class="h-fit space-y-5 rounded-2xl border bg-card p-6 lg:sticky lg:top-32">

@@ -5,6 +5,7 @@
  *           x-on:scroll.window.passive="onScroll()" x-on:focusin="reveal()">
  *
  * `menu` belongs to the mobile menu sheet that lives inside the header.
+ * The mini-cart uses Alpine.store('cartDrawer').open so scrolling does not hide the bar while it is open.
  */
 const MIN_DELTA = 6
 
@@ -29,8 +30,9 @@ export default function stickyHeader() {
             // Keep the bar while typing in the search box, and always near the top of the page.
             const searching = this.$el.contains(document.activeElement) && document.activeElement?.matches('input, textarea')
             const pastHeader = y > this.$el.offsetHeight + 24
+            const cartOpen = Boolean(this.$store.cartDrawer?.open)
 
-            this.hidden = delta > 0 && pastHeader && !searching && !this.menu
+            this.hidden = delta > 0 && pastHeader && !searching && !this.menu && !cartOpen
             this.lastY = y
         },
 

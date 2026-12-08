@@ -5,6 +5,7 @@ namespace App\Livewire;
 use App\Services\CartService;
 use App\Support\Catalog;
 use App\Support\Site;
+use Illuminate\Contracts\View\View;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
@@ -13,10 +14,20 @@ use Livewire\Component;
  *
  *   Livewire.dispatch('cart-add', { variantId: 12, quantity: 1, buyNow: false, slug: 'hilsa' })
  *
- * Afterwards it dispatches `cart-updated` (with `count`) so the header badges refresh.
+ * Afterwards it dispatches `cart-updated` (with `count`) so the header badges refresh,
+ * and opens the right-side mini-cart drawer (unless buy-now).
+ *
+ *   Livewire.dispatch('cart-open')
+ *
+ * opens the drawer without adding anything.
  */
 class CartManager extends Component
 {
+    public bool $open = false;
+
+    /** @var array<int|string, int> Quantity per variant id, bound to the steppers. */
+    public array $quantities = [];
+
     #[On('cart-add')]
     public function add(?int $variantId = null, int $quantity = 1, bool $buyNow = false, ?string $slug = null): void
     {
@@ -38,7 +49,8 @@ class CartManager extends Component
             return;
         }
 
-        $this->dispatch('cart-updated', count: $cart->count(), subtotal: Site::price($cart->subtotal()));
+        $this->syncQuantities($cart);
+        $this->cartUpdated($cart);
 
         if ($buyNow) {
             $this->redirectRoute('checkout', navigate: true);
@@ -46,16 +58,86 @@ class CartManager extends Component
             return;
         }
 
+        $this->open = true;
+
         $this->dispatch('toast',
             type: 'success',
             message: 'Added to cart',
             description: $line['name'],
-            action: ['label' => 'View cart', 'href' => route('cart')],
         );
     }
 
-    public function render(): string
+    #[On('cart-open')]
+    public function show(CartService $cart): void
     {
-        return '<div hidden></div>';
+        $this->refreshCart($cart);
+        $this->open = true;
+    }
+
+    public function updatedQuantities(mixed $quantity, int|string $variantId): void
+    {
+        $cart = app(CartService::class);
+        $cart->setQuantity((int) $variantId, max(1, (int) $quantity));
+
+        $this->syncQuantities($cart);
+        $this->cartUpdated($cart);
+    }
+
+    public function remove(int $variantId, CartService $cart): void
+    {
+        $cart->remove($variantId);
+
+        $this->syncQuantities($cart);
+        $this->cartUpdated($cart);
+    }
+
+    public function clear(CartService $cart): void
+    {
+        $cart->clear();
+
+        $this->syncQuantities($cart);
+        $this->cartUpdated($cart);
+    }
+
+    public function close(): void
+    {
+        $this->open = false;
+    }
+
+    protected function refreshCart(CartService $cart): void
+    {
+        $removed = $cart->refresh();
+
+        if ($removed !== []) {
+            $this->dispatch('toast',
+                type: 'info',
+                message: count($removed) === 1 ? 'An item in your cart is no longer available.' : 'Some items in your cart are no longer available.',
+                description: implode(', ', $removed),
+            );
+            $this->cartUpdated($cart);
+        }
+
+        $this->syncQuantities($cart);
+    }
+
+    protected function syncQuantities(CartService $cart): void
+    {
+        $this->quantities = array_column($cart->items(), 'quantity', 'variant_id');
+    }
+
+    protected function cartUpdated(CartService $cart): void
+    {
+        $this->dispatch('cart-updated', count: $cart->count(), subtotal: Site::price($cart->subtotal()));
+    }
+
+    public function render(): View
+    {
+        $cart = app(CartService::class);
+
+        return view('livewire.cart-manager', [
+            'items' => $cart->items(),
+            'count' => $cart->count(),
+            'subtotal' => $cart->subtotal(),
+        ]);
     }
 }

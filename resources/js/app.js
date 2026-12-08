@@ -1,6 +1,7 @@
 import { Alpine, Livewire } from '../../vendor/livewire/livewire/dist/livewire.esm'
 
 import carousel from './storefront/carousel'
+import cartDrawer from './storefront/cart-drawer'
 import cartSummary from './storefront/cart-summary'
 import contactForm from './storefront/contact-form'
 import productDetail from './storefront/product-detail'
@@ -23,5 +24,6 @@ Alpine.data('searchBox', searchBox)
 Alpine.data('stickyHeader', stickyHeader)
 Alpine.store('toasts', toaster)
 Alpine.store('scroll', scrollDirection)
+Alpine.store('cartDrawer', cartDrawer)
 
 Livewire.start()
