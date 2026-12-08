@@ -96,9 +96,11 @@ class CheckoutFlowTest extends TestCase
             ->call('toggleSelected', $other->id)
             ->assertSee('1 of 2 selected')
             ->assertSee('250.00')
-            ->assertDontSee('Select items to checkout')
+            ->assertSee('Order summary')
+            ->assertDontSee('Select products')
             ->call('deselectAll')
-            ->assertSee('Select items to checkout')
+            ->assertSee('Select products')
+            ->assertDontSee('Order summary')
             ->assertSee('0 of 2 selected');
 
         $this->assertFalse($cart->hasSelectedItems());
