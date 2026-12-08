@@ -70,6 +70,8 @@ $menuLinks = [
             'caption' => $greeting,
             'label' => $user ? 'My account' : 'Sign in',
             'class' => 'hidden md:flex',
+            'avatar' => $user?->avatar,
+            'name' => $user?->name,
             ])
             @include('partials.header-action', [
             'href' => $user ? route('account.orders') : route('track-order'),

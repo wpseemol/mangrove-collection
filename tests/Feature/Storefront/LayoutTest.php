@@ -65,7 +65,10 @@ class LayoutTest extends TestCase
     public function test_header_shows_cart_count_and_customer_greeting(): void
     {
         $product = Product::factory()->withVariant(250)->create();
-        $customer = User::factory()->create(['name' => 'Rahim Uddin']);
+        $customer = User::factory()->create([
+            'name' => 'Rahim Uddin',
+            'avatar' => 'https://lh3.googleusercontent.com/a/rahim.png',
+        ]);
 
         $response = $this->actingAs($customer)
             ->withSession([CartService::SESSION_KEY => [
@@ -80,6 +83,7 @@ class LayoutTest extends TestCase
             ->assertOk()
             ->assertSee('Hi, Rahim')
             ->assertSee('My account')
+            ->assertSee('https://lh3.googleusercontent.com/a/rahim.png', false)
             ->assertSee('3 items')
             ->assertSee('750.00', false)
             ->assertSee('x-on:cart-updated.window', false)

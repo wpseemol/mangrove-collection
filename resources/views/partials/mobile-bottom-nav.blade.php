@@ -14,6 +14,8 @@
                 'label' => $user ? 'Account' : 'Sign in',
                 'icon' => 'user-round',
                 'active' => request()->routeIs('account', 'account.*', 'login', 'register'),
+                'avatar' => $user?->avatar,
+                'name' => $user?->name,
             ],
     ];
 @endphp
@@ -38,7 +40,15 @@
                     ])
                 >
                     <span class="relative">
-                        <x-dynamic-component :component="'lucide-'.$tab['icon']" class="size-[22px]" stroke-width="{{ $tab['active'] ? 2.2 : 1.8 }}" />
+                        @if (! empty($tab['avatar']) || filled($tab['name'] ?? null))
+                            <x-account.avatar
+                                :src="$tab['avatar'] ?? null"
+                                :name="$tab['name'] ?? null"
+                                @class(['size-[22px]', $tab['active'] ? 'ring-2 ring-primary/40' : ''])
+                            />
+                        @else
+                            <x-dynamic-component :component="'lucide-'.$tab['icon']" class="size-[22px]" stroke-width="{{ $tab['active'] ? 2.2 : 1.8 }}" />
+                        @endif
                         @if ($tab['badge'] ?? false)
                             <span
                                 x-data="cartSummary({{ Site::cartCount() }})"
