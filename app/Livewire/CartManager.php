@@ -28,6 +28,13 @@ class CartManager extends Component
     /** @var array<int|string, int> Quantity per variant id, bound to the steppers. */
     public array $quantities = [];
 
+    public function mount(CartService $cart): void
+    {
+        // Never reopen the drawer after a full page load / refresh.
+        $this->open = false;
+        $this->syncQuantities($cart);
+    }
+
     #[On('cart-add')]
     public function add(?int $variantId = null, int $quantity = 1, bool $buyNow = false, ?string $slug = null): void
     {

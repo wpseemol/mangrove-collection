@@ -3,7 +3,7 @@
 
     $lineCount = count($items);
     $allSelected = $lineCount > 0 && $selectedLineCount === $lineCount;
-    $remaining = $threshold ? $threshold - $subtotal : 0;
+    $remaining = $threshold ? max(0, $threshold - $subtotal) : 0;
     $progress = $threshold ? min(100, (int) round(($subtotal / max($threshold, 0.01)) * 100)) : 0;
     $currency = Site::currencySymbol();
 @endphp
@@ -20,15 +20,14 @@
                 <x-ui.button size="lg" :href="route('shop')" wire:navigate>Start shopping</x-ui.button>
             </x-empty-state>
         @else
-            <div
-                class="flex flex-col lg:flex-row lg:items-start"
-                x-data="cartLayout(@js($hasSelected))"
-                data-has-selected="{{ $hasSelected ? '1' : '0' }}"
-            >
-                <div class="min-w-0 flex-1">
-                    <div class="h-fit overflow-hidden rounded-2xl border bg-card">
+            <div @class([
+                'grid items-start gap-8',
+                $hasSelected ? 'lg:grid-cols-[minmax(0,1fr)_minmax(280px,380px)]' : 'grid-cols-1',
+            ])>
+                <div class="min-w-0">
+                    <div class="overflow-hidden rounded-2xl border bg-card">
                         <div class="flex flex-wrap items-center justify-between gap-2 border-b bg-surface/60 px-5 py-3.5 text-sm">
-                            <div class="flex items-center gap-3">
+                            <div class="flex flex-wrap items-center gap-3">
                                 <span class="font-semibold text-foreground">Products</span>
                                 @if ($lineCount > 1)
                                     <button
@@ -49,86 +48,91 @@
                     </div>
                 </div>
 
-                <aside
-                    x-ref="summary"
-                    class="overflow-hidden lg:sticky lg:top-32"
-                    @unless ($hasSelected) aria-hidden="true" @endunless
-                >
-                    <div class="w-full pt-8 lg:w-[380px] lg:pt-0">
-                        <div class="h-fit space-y-5 rounded-2xl border border-brand/20 bg-card p-6">
-                            <h2 class="font-heading text-xl font-semibold text-foreground">Order summary</h2>
+                @if ($hasSelected)
+                    <aside
+                        wire:key="cart-order-summary"
+                        class="h-fit rounded-2xl border border-brand/20 bg-card p-6 shadow-sm lg:sticky lg:top-32 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-right-4 motion-safe:duration-300"
+                    >
+                        <h2 class="font-heading text-xl font-semibold text-foreground">Order summary</h2>
 
-                            @if ($threshold)
-                                <div class="space-y-2 rounded-xl bg-secondary p-4">
-                                    <p class="flex flex-wrap items-center gap-2 text-sm font-medium text-brand">
-                                        <x-lucide-truck class="size-4" />
-                                        @if ($remaining > 0)
-                                            <span class="inline-flex flex-wrap items-center gap-1">
-                                                Add
-                                                <span data-price-amount="{{ (float) max(0, $remaining) }}">
-                                                    <span
-                                                        wire:ignore
-                                                        class="tabular-nums"
-                                                        x-data="priceCounter({{ (float) max(0, $remaining) }}, @js($currency))"
-                                                        x-text="display"
-                                                    >{{ Site::price(max(0, $remaining)) }}</span>
-                                                </span>
-                                                more for free delivery
+                        @if ($threshold)
+                            <div class="mt-5 space-y-2 rounded-xl bg-secondary p-4">
+                                <p class="flex flex-wrap items-center gap-2 text-sm font-medium text-brand">
+                                    <x-lucide-truck class="size-4 shrink-0" />
+                                    @if ($remaining > 0)
+                                        <span class="inline-flex flex-wrap items-center gap-1">
+                                            Add
+                                            <span data-price-amount="{{ (float) $remaining }}">
+                                                <span
+                                                    wire:ignore
+                                                    class="tabular-nums"
+                                                    x-data="priceCounter({{ (float) $remaining }}, @js($currency))"
+                                                    x-text="display"
+                                                >{{ Site::price($remaining) }}</span>
                                             </span>
-                                        @else
-                                            You've unlocked free delivery!
-                                        @endif
-                                    </p>
-                                    <div class="h-1.5 overflow-hidden rounded-full bg-card">
-                                        <div class="h-full rounded-full bg-brand transition-[width] duration-500 ease-out" style="width: {{ $progress }}%"></div>
-                                    </div>
-                                </div>
-                            @endif
-
-                            <div class="space-y-2 text-sm">
-                                <div class="flex justify-between gap-4">
-                                    <span class="text-muted-foreground">
-                                        Subtotal
-                                        @if ($lineCount > 1)
-                                            <span class="text-xs">({{ $selectedCount }} item{{ $selectedCount === 1 ? '' : 's' }})</span>
-                                        @endif
-                                    </span>
-                                    <span data-price-amount="{{ (float) $subtotal }}">
-                                        <span
-                                            wire:ignore
-                                            class="font-medium tabular-nums text-foreground"
-                                            x-data="priceCounter({{ (float) $subtotal }}, @js($currency))"
-                                            x-text="display"
-                                        >{{ Site::price($subtotal) }}</span>
-                                    </span>
-                                </div>
-                                <div class="flex justify-between">
-                                    <span class="text-muted-foreground">Delivery</span>
-                                    <span class="text-muted-foreground">Calculated at checkout</span>
+                                            more for free delivery
+                                        </span>
+                                    @else
+                                        You've unlocked free delivery!
+                                    @endif
+                                </p>
+                                <div class="h-1.5 overflow-hidden rounded-full bg-card">
+                                    <div class="h-full rounded-full bg-brand transition-[width] duration-500 ease-out" style="width: {{ $progress }}%"></div>
                                 </div>
                             </div>
-                            <x-ui.separator />
-                            <div class="flex justify-between gap-4 text-base font-semibold text-foreground">
-                                <span>Estimated total</span>
+                        @endif
+
+                        <div class="mt-5 space-y-2 text-sm">
+                            <div class="flex justify-between gap-4">
+                                <span class="text-muted-foreground">
+                                    Subtotal
+                                    @if ($lineCount > 1)
+                                        <span class="text-xs">({{ $selectedCount }} item{{ $selectedCount === 1 ? '' : 's' }})</span>
+                                    @endif
+                                </span>
                                 <span data-price-amount="{{ (float) $subtotal }}">
                                     <span
                                         wire:ignore
-                                        class="tabular-nums text-brand"
+                                        class="font-medium tabular-nums text-foreground"
                                         x-data="priceCounter({{ (float) $subtotal }}, @js($currency))"
                                         x-text="display"
                                     >{{ Site::price($subtotal) }}</span>
                                 </span>
                             </div>
+                            <div class="flex justify-between">
+                                <span class="text-muted-foreground">Delivery</span>
+                                <span class="text-muted-foreground">Calculated at checkout</span>
+                            </div>
+                        </div>
+
+                        <x-ui.separator class="my-5" />
+
+                        <div class="flex justify-between gap-4 text-base font-semibold text-foreground">
+                            <span>Estimated total</span>
+                            <span data-price-amount="{{ (float) $subtotal }}">
+                                <span
+                                    wire:ignore
+                                    class="tabular-nums text-brand"
+                                    x-data="priceCounter({{ (float) $subtotal }}, @js($currency))"
+                                    x-text="display"
+                                >{{ Site::price($subtotal) }}</span>
+                            </span>
+                        </div>
+
+                        <div class="mt-5 space-y-2">
                             <x-ui.button size="lg" class="w-full" :href="route('checkout')" wire:navigate>
                                 Proceed to checkout <x-lucide-arrow-right />
                             </x-ui.button>
-                            <x-ui.button variant="ghost" class="w-full" :href="route('shop')" wire:navigate>Continue shopping</x-ui.button>
-                            <p class="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
-                                <x-lucide-shield-check class="size-3.5" /> Safe &amp; secure checkout
-                            </p>
+                            <x-ui.button variant="ghost" class="w-full" :href="route('shop')" wire:navigate>
+                                Continue shopping
+                            </x-ui.button>
                         </div>
-                    </div>
-                </aside>
+
+                        <p class="mt-4 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
+                            <x-lucide-shield-check class="size-3.5" /> Safe &amp; secure checkout
+                        </p>
+                    </aside>
+                @endif
             </div>
         @endif
     </div>
