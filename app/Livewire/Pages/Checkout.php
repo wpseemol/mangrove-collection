@@ -15,6 +15,7 @@ use App\Support\Seo;
 use App\Support\Site;
 use App\Support\Wallets;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
@@ -30,8 +31,8 @@ class Checkout extends Component
     /** Saved address id, or "new". */
     public string $addressChoice = self::NEW_ADDRESS;
 
-    /** @var array{name: string, email: string, phone: string, region: string, city: string, zone: string, landmark: string, full_address: string} */
-    public array $address = ['name' => '', 'email' => '', 'phone' => '', 'region' => '', 'city' => '', 'zone' => '', 'landmark' => '', 'full_address' => ''];
+    /** @var array{name: string, email: string, phone: string, region: string, city: string, zone: string, landmark: string, full_address: string, latitude: float|string|null, longitude: float|string|null} */
+    public array $address = ['name' => '', 'email' => '', 'phone' => '', 'region' => '', 'city' => '', 'zone' => '', 'landmark' => '', 'full_address' => '', 'latitude' => null, 'longitude' => null];
 
     public bool $saveAddress = true;
 
@@ -70,6 +71,37 @@ class Checkout extends Component
 
         $default = collect($this->savedAddresses)->firstWhere('is_default', true) ?? ($this->savedAddresses[0] ?? null);
         $this->addressChoice = $default ? (string) $default['id'] : self::NEW_ADDRESS;
+
+        if ($default) {
+            $this->address['latitude'] = $default['latitude'] ?? null;
+            $this->address['longitude'] = $default['longitude'] ?? null;
+        }
+    }
+
+    public function updatedAddressChoice(string $value): void
+    {
+        if ($value === self::NEW_ADDRESS) {
+            return;
+        }
+
+        $saved = collect($this->savedAddresses)->firstWhere('id', (int) $value);
+
+        if ($saved) {
+            $this->address['latitude'] = $saved['latitude'] ?? null;
+            $this->address['longitude'] = $saved['longitude'] ?? null;
+        }
+    }
+
+    public function setLocation(float $latitude, float $longitude): void
+    {
+        $this->address['latitude'] = round($latitude, 7);
+        $this->address['longitude'] = round($longitude, 7);
+    }
+
+    public function clearLocation(): void
+    {
+        $this->address['latitude'] = null;
+        $this->address['longitude'] = null;
     }
 
     /**
@@ -158,6 +190,7 @@ class Checkout extends Component
 
         if ($payingByWallet) {
             $this->wallet['transaction_id'] = Wallets::cleanTransactionId($this->wallet['transaction_id']);
+            $this->wallet['sender_number'] = Wallets::cleanSenderDigits($this->wallet['sender_number']);
 
             if ($errors = Wallets::validatePayment((string) $this->wallet['sender_number'], $this->wallet['transaction_id'])) {
                 $this->setErrorBag($errors);
@@ -182,17 +215,29 @@ class Checkout extends Component
         $usingSaved = $this->addressChoice !== self::NEW_ADDRESS;
         $accounts = collect($this->paymentOptions)->firstWhere('method', $payment)['accounts'] ?? [];
 
+        $latitude = $this->address['latitude'] !== null && $this->address['latitude'] !== '' ? (float) $this->address['latitude'] : null;
+        $longitude = $this->address['longitude'] !== null && $this->address['longitude'] !== '' ? (float) $this->address['longitude'] : null;
+
         $input = [
             'items' => $cart->checkoutItems(),
             'shipping_method_id' => $this->selectedShipping()['id'] ?? null,
             'payment_method' => $payment,
             'payment_account_id' => $payingByWallet ? ($this->wallet['account_id'] ?: ($accounts[0]['id'] ?? null)) : null,
             'transaction_id' => $payingByWallet ? $this->wallet['transaction_id'] : null,
-            'payment_sender_number' => $payingByWallet ? trim((string) $this->wallet['sender_number']) : null,
+            'payment_sender_number' => $payingByWallet ? (string) $this->wallet['sender_number'] : null,
             'customer_note' => $this->clean($this->note),
+            'latitude' => $latitude,
+            'longitude' => $longitude,
             ...($usingSaved
                 ? ['address_id' => $this->addressChoice]
-                : ['address' => array_map($this->clean(...), $this->address), 'save_address' => $user !== null && $this->saveAddress]),
+                : [
+                    'address' => [
+                        ...array_map($this->clean(...), Arr::except($this->address, ['latitude', 'longitude'])),
+                        'latitude' => $latitude,
+                        'longitude' => $longitude,
+                    ],
+                    'save_address' => $user !== null && $this->saveAddress,
+                ]),
         ];
 
         try {

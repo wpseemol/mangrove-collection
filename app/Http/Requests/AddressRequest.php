@@ -40,6 +40,8 @@ class AddressRequest extends FormRequest
             'zone' => ['nullable', 'string', 'max:255', new SafeText],
             'landmark' => ['nullable', 'string', 'max:255', new SafeText],
             'full_address' => [$required, 'string', 'max:1000', new SafeText],
+            'latitude' => ['nullable', 'numeric', 'between:-90,90'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180'],
             'is_default' => ['sometimes', 'boolean'],
         ];
     }

@@ -253,6 +253,32 @@ class CheckoutFlowTest extends TestCase
         $this->assertSame('New Road 1', $user->addresses()->sole()->full_address);
     }
 
+    public function test_checkout_stores_an_exact_delivery_location_pin(): void
+    {
+        $user = User::factory()->create();
+        app(CartService::class)->add($this->variant->id);
+
+        Livewire::actingAs($user)->test(Checkout::class)
+            ->set('addressChoice', Checkout::NEW_ADDRESS)
+            ->set('address.name', 'Rahim')
+            ->set('address.phone', '01700000000')
+            ->set('address.full_address', 'House 12, Road 4')
+            ->set('saveAddress', true)
+            ->call('setLocation', 23.810331, 90.412521)
+            ->assertSet('address.latitude', 23.810331)
+            ->assertSet('address.longitude', 90.412521)
+            ->call('placeOrder')
+            ->assertHasNoErrors();
+
+        $order = Order::query()->sole();
+        $this->assertEqualsWithDelta(23.810331, (float) $order->shipping_address['latitude'], 0.000001);
+        $this->assertEqualsWithDelta(90.412521, (float) $order->shipping_address['longitude'], 0.000001);
+
+        $saved = $user->addresses()->sole();
+        $this->assertEqualsWithDelta(23.810331, (float) $saved->latitude, 0.000001);
+        $this->assertEqualsWithDelta(90.412521, (float) $saved->longitude, 0.000001);
+    }
+
     public function test_wallet_checkout_needs_payment_details_and_records_the_payment(): void
     {
         $account = PaymentAccount::factory()->create(['account_number' => '01711111111']);
@@ -261,6 +287,8 @@ class CheckoutFlowTest extends TestCase
         $component = Livewire::test(Checkout::class)
             ->set('payment', 'bkash')
             ->assertSee('01711-111111')
+            ->assertSee('Last 3 digits of your bKash number')
+            ->assertSee('Use my current location')
             ->assertSet('wallet.account_id', $account->id)
             ->set('address.name', 'Rahim')
             ->set('address.phone', '01700000000')
@@ -272,14 +300,20 @@ class CheckoutFlowTest extends TestCase
         $this->assertDatabaseCount('orders', 0);
 
         $component
-            ->set('wallet.transaction_id', '9ab7cd6e5f')
-            ->set('wallet.sender_number', '01822222222')
+            ->set('wallet.sender_number', '22')
+            ->call('placeOrder')
+            ->assertHasErrors(['payment_sender_number']);
+
+        $component
+            ->set('wallet.sender_number', '222')
+            ->set('wallet.transaction_id', '')
             ->call('placeOrder')
             ->assertHasNoErrors();
 
         $order = Order::query()->with('latestPayment')->sole();
         $this->assertSame(PaymentStatus::Verifying, $order->payment_status);
-        $this->assertSame('9AB7CD6E5F', $order->latestPayment->transaction_id);
+        $this->assertSame('', (string) $order->latestPayment->transaction_id);
+        $this->assertSame('222', $order->latestPayment->sender_number);
 
         $this->get(route('order-success', ['number' => $order->order_number]))
             ->assertSee('We are verifying your bKash payment');
@@ -382,7 +416,7 @@ class CheckoutFlowTest extends TestCase
             ->call('submit')
             ->assertHasErrors(['transaction_id', 'payment_sender_number'])
             ->set('wallet.transaction_id', 'TRX123456')
-            ->set('wallet.sender_number', '01811111111')
+            ->set('wallet.sender_number', '')
             ->call('submit')
             ->assertHasNoErrors()
             ->assertDispatched('order-updated')
@@ -392,6 +426,7 @@ class CheckoutFlowTest extends TestCase
         $this->assertSame(PaymentStatus::Verifying, $order->payment_status);
         $this->assertSame($account->id, $order->latestPayment->payment_account_id);
         $this->assertSame('TRX123456', $order->latestPayment->transaction_id);
+        $this->assertNull($order->latestPayment->sender_number);
     }
 
     public function test_payment_panel_requires_the_order_phone_or_owner(): void

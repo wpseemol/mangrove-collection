@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Models\Address;
 use App\Services\CheckoutService;
+use App\Support\Wallets;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
@@ -41,7 +42,20 @@ class CheckoutRequest extends FormRequest
     public function after(): array
     {
         return [
-            fn (Validator $validator) => app(CheckoutService::class)->validateSavedAddress($validator, $this->all(), $this->user('sanctum')),
+            function (Validator $validator): void {
+                $input = $this->all();
+
+                if (Wallets::isWallet($input['payment_method'] ?? null)) {
+                    foreach (Wallets::validatePayment(
+                        (string) ($input['payment_sender_number'] ?? ''),
+                        (string) ($input['transaction_id'] ?? ''),
+                    ) as $field => $message) {
+                        $validator->errors()->add($field, $message);
+                    }
+                }
+
+                app(CheckoutService::class)->validateSavedAddress($validator, $input, $this->user('sanctum'));
+            },
         ];
     }
 

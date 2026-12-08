@@ -86,17 +86,21 @@ class PaymentService
             ]);
         }
 
-        $alreadyUsed = Payment::query()
-            ->where('method', $account->method)
-            ->where('transaction_id', $transactionId)
-            ->where('status', '!=', PaymentReviewStatus::Rejected)
-            ->lockForUpdate()
-            ->exists();
+        $senderNumber = $senderNumber !== '' ? $senderNumber : null;
 
-        if ($alreadyUsed) {
-            throw ValidationException::withMessages([
-                'transaction_id' => 'This transaction ID has already been used for another payment.',
-            ]);
+        if ($transactionId !== '') {
+            $alreadyUsed = Payment::query()
+                ->where('method', $account->method)
+                ->where('transaction_id', $transactionId)
+                ->where('status', '!=', PaymentReviewStatus::Rejected)
+                ->lockForUpdate()
+                ->exists();
+
+            if ($alreadyUsed) {
+                throw ValidationException::withMessages([
+                    'transaction_id' => 'This transaction ID has already been used for another payment.',
+                ]);
+            }
         }
 
         $payment = $order->payments()->create([

@@ -14,7 +14,7 @@ class SecurityHeaders
 
         $response->headers->add([
             'X-Content-Type-Options' => 'nosniff',
-            'Permissions-Policy' => 'camera=(), microphone=(), geolocation=()',
+            'Permissions-Policy' => 'camera=(), microphone=(), geolocation=(self)',
         ]);
 
         if ($request->is('api/*', 'sanctum/*')) {

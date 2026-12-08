@@ -85,20 +85,26 @@
             <p class="rounded-lg border border-dashed bg-background/60 px-4 py-3 text-sm whitespace-pre-line text-foreground/80">{{ $account['instructions'] }}</p>
         @endif
 
+        <p class="text-sm text-muted-foreground">
+            After Send Money, enter the <strong>last 3 digits</strong> of your {{ $wallet['name'] }} number <strong>or</strong> the Transaction ID — one is enough (both is fine).
+        </p>
+
         <div class="grid gap-4 sm:grid-cols-2">
-            <x-form-field :id="$idPrefix.'-sender'" :label="'Your '.$wallet['name'].' number'" required :error="$errors->first('payment_sender_number') ?: null">
+            <x-form-field :id="$idPrefix.'-sender'" :label="'Last 3 digits of your '.$wallet['name'].' number'" :error="$errors->first('payment_sender_number') ?: null">
                 <x-ui.input
                     id="{{ $idPrefix }}-sender"
-                    type="tel"
-                    inputmode="tel"
-                    autocomplete="tel"
+                    type="text"
+                    inputmode="numeric"
+                    autocomplete="off"
                     wire:model="{{ $model }}.sender_number"
-                    placeholder="01XXXXXXXXX"
-                    maxlength="20"
+                    x-on:input.capture="$el.value = $el.value.replace(/\D+/g, '').slice(0, 3)"
+                    placeholder="e.g. 678"
+                    maxlength="3"
+                    class="font-mono tracking-[0.35em]"
                     :invalid="$errors->has('payment_sender_number')"
                 />
             </x-form-field>
-            <x-form-field :id="$idPrefix.'-trx'" label="Transaction ID (TrxID)" required :error="$errors->first('transaction_id') ?: null">
+            <x-form-field :id="$idPrefix.'-trx'" label="Transaction ID (TrxID)" :error="$errors->first('transaction_id') ?: null">
                 <x-ui.input
                     id="{{ $idPrefix }}-trx"
                     wire:model="{{ $model }}.transaction_id"

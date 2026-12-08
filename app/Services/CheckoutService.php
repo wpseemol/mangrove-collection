@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Rules\PhoneNumber;
 use App\Rules\SafeText;
 use App\Rules\TransactionId;
+use App\Support\Wallets;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -31,7 +32,6 @@ class CheckoutService
     {
         $usingSavedAddress = filled($input['address_id'] ?? null);
         $addressRequired = $usingSavedAddress ? 'nullable' : 'required';
-        $walletRequired = self::isWallet($input) ? 'required' : 'nullable';
 
         return [
             'items' => ['required', 'array', 'min:1', 'max:50'],
@@ -41,8 +41,8 @@ class CheckoutService
             'shipping_method_id' => ['required', 'integer'],
             'payment_method' => ['required', Rule::enum(PaymentMethod::class)],
             'payment_account_id' => ['nullable', 'integer'],
-            'transaction_id' => [$walletRequired, 'string', new TransactionId],
-            'payment_sender_number' => [$walletRequired, 'string', 'max:32', new PhoneNumber],
+            'transaction_id' => ['nullable', 'string', new TransactionId],
+            'payment_sender_number' => ['nullable', 'string', 'size:3', 'regex:/^\d{3}$/'],
             'customer_note' => ['nullable', 'string', 'max:1000', new SafeText],
 
             'address_id' => ['nullable', 'integer'],
@@ -55,6 +55,10 @@ class CheckoutService
             'address.zone' => ['nullable', 'string', 'max:255', new SafeText],
             'address.landmark' => ['nullable', 'string', 'max:255', new SafeText],
             'address.full_address' => [$addressRequired, 'string', 'max:1000', new SafeText],
+            'address.latitude' => ['nullable', 'numeric', 'between:-90,90'],
+            'address.longitude' => ['nullable', 'numeric', 'between:-180,180'],
+            'latitude' => ['nullable', 'numeric', 'between:-90,90'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180'],
             'save_address' => ['sometimes', 'boolean'],
         ];
     }
@@ -70,7 +74,7 @@ class CheckoutService
             'shipping_method_id' => 'delivery method',
             'payment_account_id' => 'payment account',
             'transaction_id' => 'transaction ID',
-            'payment_sender_number' => 'sender number',
+            'payment_sender_number' => 'last 3 digits',
             'address.name' => 'name',
             'address.email' => 'email',
             'address.phone' => 'phone number',
@@ -79,6 +83,10 @@ class CheckoutService
             'address.zone' => 'area',
             'address.landmark' => 'landmark',
             'address.full_address' => 'full address',
+            'address.latitude' => 'latitude',
+            'address.longitude' => 'longitude',
+            'latitude' => 'latitude',
+            'longitude' => 'longitude',
         ];
     }
 
@@ -98,7 +106,7 @@ class CheckoutService
 
         return [
             'transaction_id' => TransactionId::normalize($input['transaction_id'] ?? null),
-            'payment_sender_number' => is_string($sender) ? trim($sender) : $sender,
+            'payment_sender_number' => is_string($sender) ? Wallets::cleanSenderDigits($sender) : $sender,
         ];
     }
 
@@ -125,7 +133,18 @@ class CheckoutService
         $input = [...$input, ...self::normalizePayment($input)];
 
         return Validator::make($input, self::rules($input), [], self::attributes())
-            ->after(fn (ValidatorInstance $validator) => $this->validateSavedAddress($validator, $input, $user))
+            ->after(function (ValidatorInstance $validator) use ($input, $user): void {
+                if (self::isWallet($input)) {
+                    foreach (Wallets::validatePayment(
+                        (string) ($input['payment_sender_number'] ?? ''),
+                        (string) ($input['transaction_id'] ?? ''),
+                    ) as $field => $message) {
+                        $validator->errors()->add($field, $message);
+                    }
+                }
+
+                $this->validateSavedAddress($validator, $input, $user);
+            })
             ->validate();
     }
 
@@ -145,20 +164,31 @@ class CheckoutService
     public function shippingAddress(array $validated, ?User $user): array
     {
         if ($address = $this->savedAddress($user, $validated['address_id'] ?? null)) {
-            return $address->toShippingArray();
+            $shipping = $address->toShippingArray();
+        } else {
+            $address = (array) ($validated['address'] ?? []);
+
+            $shipping = [
+                'name' => $address['name'],
+                'email' => $address['email'] ?? null,
+                'phone' => $address['phone'],
+                'region' => $address['region'] ?? null,
+                'city' => $address['city'] ?? null,
+                'zone' => $address['zone'] ?? null,
+                'landmark' => $address['landmark'] ?? null,
+                'full_address' => $address['full_address'],
+                'latitude' => $address['latitude'] ?? null,
+                'longitude' => $address['longitude'] ?? null,
+            ];
         }
 
-        $address = (array) ($validated['address'] ?? []);
+        $latitude = $validated['latitude'] ?? $validated['address']['latitude'] ?? $shipping['latitude'] ?? null;
+        $longitude = $validated['longitude'] ?? $validated['address']['longitude'] ?? $shipping['longitude'] ?? null;
 
         return [
-            'name' => $address['name'],
-            'email' => $address['email'] ?? null,
-            'phone' => $address['phone'],
-            'region' => $address['region'] ?? null,
-            'city' => $address['city'] ?? null,
-            'zone' => $address['zone'] ?? null,
-            'landmark' => $address['landmark'] ?? null,
-            'full_address' => $address['full_address'],
+            ...$shipping,
+            'latitude' => $latitude !== null && $latitude !== '' ? (float) $latitude : null,
+            'longitude' => $longitude !== null && $longitude !== '' ? (float) $longitude : null,
         ];
     }
 

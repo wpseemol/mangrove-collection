@@ -73,7 +73,7 @@ class CheckoutTest extends TestCase
     public function test_wallets_need_an_active_account_and_cod_can_be_switched_off(): void
     {
         $variant = Product::factory()->withVariant()->create()->variants->first();
-        $wallet = ['payment_method' => 'bkash', 'transaction_id' => 'TX1234567', 'payment_sender_number' => '01811111111'];
+        $wallet = ['payment_method' => 'bkash', 'transaction_id' => 'TX1234567', 'payment_sender_number' => '111'];
 
         $this->postJson('/api/v1/checkout', $this->payload($variant->id, 1, $wallet))
             ->assertUnprocessable()

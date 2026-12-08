@@ -93,6 +93,7 @@ class OrderPaymentPanel extends Component
         }
 
         $this->wallet['transaction_id'] = Wallets::cleanTransactionId($this->wallet['transaction_id']);
+        $this->wallet['sender_number'] = Wallets::cleanSenderDigits($this->wallet['sender_number']);
         $this->resetErrorBag();
 
         if ($errors = Wallets::validatePayment((string) $this->wallet['sender_number'], $this->wallet['transaction_id'])) {
@@ -114,7 +115,7 @@ class OrderPaymentPanel extends Component
         $data = [
             'payment_account_id' => $this->wallet['account_id'] ?: ($selected['accounts'][0]['id'] ?? null),
             'transaction_id' => TransactionId::normalize($this->wallet['transaction_id']),
-            'payment_sender_number' => trim((string) $this->wallet['sender_number']),
+            'payment_sender_number' => (string) $this->wallet['sender_number'],
         ];
 
         try {

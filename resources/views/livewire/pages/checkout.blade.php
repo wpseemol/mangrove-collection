@@ -69,6 +69,60 @@
                                 </x-ui.label>
                             @endif
                         @endif
+
+                        <div
+                            class="mt-4 rounded-xl border border-dashed bg-surface/50 p-4"
+                            x-data="{
+                                locating: false,
+                                error: null,
+                                pin() {
+                                    this.error = null;
+                                    if (! navigator.geolocation) {
+                                        this.error = 'Location is not supported in this browser.';
+                                        return;
+                                    }
+                                    this.locating = true;
+                                    navigator.geolocation.getCurrentPosition(
+                                        (position) => {
+                                            $wire.setLocation(position.coords.latitude, position.coords.longitude)
+                                                .then(() => { this.locating = false })
+                                                .catch(() => { this.locating = false; this.error = 'Could not save your location.'; });
+                                        },
+                                        () => {
+                                            this.locating = false;
+                                            this.error = 'Allow location access so we can pin your delivery spot.';
+                                        },
+                                        { enableHighAccuracy: true, timeout: 15000 }
+                                    );
+                                },
+                            }"
+                        >
+                            <div class="flex flex-wrap items-center justify-between gap-3">
+                                <div class="min-w-0">
+                                    <p class="text-sm font-medium text-foreground">Exact delivery location</p>
+                                    <p class="text-xs text-muted-foreground">Optional pin helps the rider find your home faster.</p>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    @if ($address['latitude'] && $address['longitude'])
+                                        <x-ui.button type="button" variant="ghost" size="sm" wire:click="clearLocation">
+                                            Clear pin
+                                        </x-ui.button>
+                                    @endif
+                                    <x-ui.button type="button" variant="outline" size="sm" x-on:click="pin()" x-bind:disabled="locating">
+                                        <x-lucide-loader-2 class="size-4 animate-spin" x-show="locating" x-cloak />
+                                        <x-lucide-map-pin class="size-4" x-show="! locating" />
+                                        <span x-text="locating ? 'Locating…' : 'Use my current location'"></span>
+                                    </x-ui.button>
+                                </div>
+                            </div>
+                            @if ($address['latitude'] && $address['longitude'])
+                                <p class="mt-3 flex items-center gap-2 text-xs text-primary">
+                                    <x-lucide-circle-check class="size-3.5 shrink-0" />
+                                    Location saved for delivery ({{ number_format((float) $address['latitude'], 5) }}, {{ number_format((float) $address['longitude'], 5) }})
+                                </p>
+                            @endif
+                            <p class="mt-2 text-xs text-destructive" x-show="error" x-text="error" x-cloak></p>
+                        </div>
                     </x-checkout.section>
 
                     <x-checkout.section step="2" title="Delivery method">

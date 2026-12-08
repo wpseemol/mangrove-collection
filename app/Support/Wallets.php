@@ -3,7 +3,7 @@
 namespace App\Support;
 
 /**
- * Mobile wallets customers pay into manually (Send Money + transaction ID), as shown on the storefront.
+ * Mobile wallets customers pay into manually (Send Money + last 3 digits and/or transaction ID).
  */
 final class Wallets
 {
@@ -43,26 +43,38 @@ final class Wallets
         return substr((string) preg_replace('/[^A-Z0-9]/', '', strtoupper((string) $value)), 0, 20);
     }
 
+    /** Keep only the digits the customer typed for the last-3 proof field. */
+    public static function cleanSenderDigits(?string $value): string
+    {
+        return substr((string) preg_replace('/\D+/', '', (string) $value), 0, 3);
+    }
+
     /**
-     * Mirrors the storefront's instant checks so customers see mistakes before anything is saved.
+     * At least one of last-3 digits or TrxID is required; both may be provided.
      *
      * @return array<string, string>
      */
     public static function validatePayment(string $senderNumber, string $transactionId): array
     {
         $errors = [];
-        $sender = trim($senderNumber);
+        $sender = self::cleanSenderDigits($senderNumber);
+        $trx = self::cleanTransactionId($transactionId);
 
-        if ($sender === '') {
-            $errors['payment_sender_number'] = 'Enter the number you sent the money from.';
-        } elseif (preg_match('/^\+?[0-9][0-9\s\-()]{5,19}$/', $sender) !== 1) {
-            $errors['payment_sender_number'] = 'Enter a valid phone number.';
+        $hasSender = preg_match('/^\d{3}$/', $sender) === 1;
+        $hasTrx = preg_match('/^[A-Z0-9]{6,20}$/', $trx) === 1;
+
+        if ($sender !== '' && ! $hasSender) {
+            $errors['payment_sender_number'] = 'Enter exactly 3 digits.';
         }
 
-        if ($transactionId === '') {
-            $errors['transaction_id'] = 'Enter the Transaction ID from your payment SMS.';
-        } elseif (preg_match('/^[A-Z0-9]{6,20}$/', $transactionId) !== 1) {
+        if ($trx !== '' && ! $hasTrx) {
             $errors['transaction_id'] = 'The Transaction ID should be 6–20 letters or digits.';
+        }
+
+        if (! $hasSender && ! $hasTrx) {
+            $message = 'Enter the last 3 digits of your wallet number or the Transaction ID (or both).';
+            $errors['payment_sender_number'] = $errors['payment_sender_number'] ?? $message;
+            $errors['transaction_id'] = $errors['transaction_id'] ?? $message;
         }
 
         return $errors;

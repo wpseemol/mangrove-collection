@@ -7,21 +7,23 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Address extends Model
 {
-    protected $fillable = ['user_id', 'label', 'name', 'email', 'phone', 'region', 'city', 'zone', 'landmark', 'full_address', 'is_default'];
+    protected $fillable = ['user_id', 'label', 'name', 'email', 'phone', 'region', 'city', 'zone', 'landmark', 'full_address', 'latitude', 'longitude', 'is_default'];
 
     protected function casts(): array
     {
         return [
             'is_default' => 'boolean',
+            'latitude' => 'float',
+            'longitude' => 'float',
         ];
     }
 
     /**
-     * @return array<string, string|null>
+     * @return array<string, string|float|null>
      */
     public function toShippingArray(): array
     {
-        return $this->only(['name', 'email', 'phone', 'region', 'city', 'zone', 'landmark', 'full_address']);
+        return $this->only(['name', 'email', 'phone', 'region', 'city', 'zone', 'landmark', 'full_address', 'latitude', 'longitude']);
     }
 
     /**

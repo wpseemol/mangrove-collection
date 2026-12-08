@@ -17,11 +17,13 @@
 
     @if ($payment)
         <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-muted-foreground">
-            <dt>TrxID</dt>
-            <dd class="font-mono text-foreground">{{ $payment['transaction_id'] }}</dd>
+            @if ($payment['transaction_id'])
+                <dt>TrxID</dt>
+                <dd class="font-mono text-foreground">{{ $payment['transaction_id'] }}</dd>
+            @endif
             @if ($payment['sender_number'])
-                <dt>From</dt>
-                <dd class="text-foreground">{{ $payment['sender_number'] }}</dd>
+                <dt>Last 3 digits</dt>
+                <dd class="font-mono tracking-wider text-foreground">{{ $payment['sender_number'] }}</dd>
             @endif
             @if ($payment['account_number'])
                 <dt>Sent to</dt>

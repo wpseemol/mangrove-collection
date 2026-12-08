@@ -22,6 +22,8 @@ class AddressResource extends JsonResource
             'zone' => $this->zone,
             'landmark' => $this->landmark,
             'full_address' => $this->full_address,
+            'latitude' => $this->latitude,
+            'longitude' => $this->longitude,
             'is_default' => $this->is_default,
             'created_at' => $this->created_at,
         ];

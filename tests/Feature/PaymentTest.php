@@ -64,7 +64,7 @@ class PaymentTest extends TestCase
         $this->assertDatabaseHas('payments', [
             'order_id' => $order->json('data.id'),
             'payment_account_id' => $this->bkash->id,
-            'sender_number' => '01811111111',
+            'sender_number' => '111',
         ]);
     }
 
@@ -153,7 +153,7 @@ class PaymentTest extends TestCase
         $resubmit = fn (array $overrides = []) => $this->postJson("/api/v1/orders/{$orderNumber}/payment", [
             'payment_account_id' => $this->bkash->id,
             'transaction_id' => 'RIGHT12345',
-            'payment_sender_number' => '01811111111',
+            'payment_sender_number' => '111',
             'phone' => '01700000000',
             ...$overrides,
         ]);
@@ -181,7 +181,7 @@ class PaymentTest extends TestCase
         Payment::query()->firstOrFail()->forceFill(['status' => 'rejected'])->save();
         Order::query()->firstOrFail()->forceFill(['payment_status' => 'failed'])->save();
 
-        $body = ['payment_account_id' => $this->bkash->id, 'transaction_id' => 'NEWTRX1234', 'payment_sender_number' => '01811111111'];
+        $body = ['payment_account_id' => $this->bkash->id, 'transaction_id' => 'NEWTRX1234', 'payment_sender_number' => '111'];
 
         Sanctum::actingAs(User::factory()->create());
         $this->postJson("/api/v1/orders/{$orderNumber}/payment", $body)->assertNotFound();
@@ -245,7 +245,7 @@ class PaymentTest extends TestCase
             'payment_method' => 'bkash',
             'payment_account_id' => $this->bkash->id,
             'transaction_id' => 'TXN9876543',
-            'payment_sender_number' => '01811111111',
+            'payment_sender_number' => '111',
             'address' => ['name' => 'Rahim Uddin', 'phone' => '01700000000', 'full_address' => 'House 1, Road 2, Dhanmondi'],
             ...$overrides,
         ]);
