@@ -1,6 +1,7 @@
 /**
- * Mini-cart sheet: auto-closes after a short delay, but the timer pauses while
- * the pointer is inside the drawer. Stays closed after a full page load/refresh.
+ * Mini-cart sheet Alpine component.
+ * Opens when Livewire sets `open` (cart-add / cart-open); auto-closes after a
+ * short delay unless the pointer is over the drawer.
  */
 const AUTO_CLOSE_MS = 4500
 
@@ -11,13 +12,8 @@ export default function cartDrawerPanel() {
         hovering: false,
 
         init() {
-            this.open = this.$wire.entangle('open')
-
-            // Full document load only — not on later Livewire re-renders of this panel.
-            if (! window.__mcCartDrawerBootstrapped) {
-                window.__mcCartDrawerBootstrapped = true
-                this.forceClose()
-            }
+            // Keep Alpine `open` in sync with Livewire CartManager::$open
+            this.open = this.$wire.$entangle('open')
 
             this.$watch('open', (value) => {
                 this.$store.cartDrawer.open = Boolean(value)
@@ -28,29 +24,10 @@ export default function cartDrawerPanel() {
                     this.clearTimer()
                 }
             })
-
-            window.addEventListener('pageshow', (event) => {
-                if (event.persisted) {
-                    this.forceClose()
-                }
-            })
         },
 
         destroy() {
             this.clearTimer()
-        },
-
-        forceClose() {
-            this.clearTimer()
-            this.hovering = false
-            this.open = false
-            this.$store.cartDrawer.open = false
-
-            try {
-                this.$wire.set('open', false)
-            } catch (error) {
-                // Wire may be unavailable during teardown.
-            }
         },
 
         onEnter() {
