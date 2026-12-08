@@ -278,6 +278,7 @@ class Checkout extends Component
             'transaction_id' => $payingByWallet ? $this->wallet['transaction_id'] : null,
             'payment_sender_number' => $payingByWallet ? (string) $this->wallet['sender_number'] : null,
             'customer_note' => $this->clean($this->note),
+            'coupon' => $this->appliedCoupon,
             'latitude' => $latitude,
             'longitude' => $longitude,
             ...($usingSaved
@@ -358,16 +359,51 @@ class Checkout extends Component
         ];
     }
 
+    protected function syncQuantities(CartService $cart): void
+    {
+        $this->quantities = array_column($cart->selectedItems(), 'quantity', 'variant_id');
+    }
+
+    protected function afterCartChange(CartService $cart): void
+    {
+        $this->syncQuantities($cart);
+        unset($this->quote);
+        $this->dispatch('cart-updated', count: $cart->count(), subtotal: Site::price($cart->subtotal()));
+
+        if ($this->appliedCoupon) {
+            try {
+                app(CouponService::class)->apply($this->appliedCoupon, $cart->selectedSubtotal());
+            } catch (ValidationException) {
+                $this->clearCoupon();
+            }
+        }
+    }
+
+    protected function discountAmount(float $subtotal): float
+    {
+        if (! $this->appliedCoupon) {
+            return 0.0;
+        }
+
+        try {
+            return app(CouponService::class)->apply($this->appliedCoupon, $subtotal)['discount'];
+        } catch (ValidationException) {
+            return 0.0;
+        }
+    }
+
     public function render(): View
     {
         $cart = app(CartService::class);
+        $this->syncQuantities($cart);
         $quote = $this->quote;
         $shipping = $this->selectedShipping();
         $payment = $this->selectedPayment();
         $this->shippingId = (string) ($shipping['id'] ?? '');
         $this->payment = (string) $payment;
         $shippingCost = $shipping ? (float) ($quote['shipping'][$shipping['id']] ?? $shipping['price']) : 0.0;
-        $total = round($quote['subtotal'] + $shippingCost, 2);
+        $discount = $this->discountAmount((float) $quote['subtotal']);
+        $total = round($quote['subtotal'] + $shippingCost - $discount, 2);
         $walletAccounts = collect($this->paymentOptions)->firstWhere('method', $payment)['accounts'] ?? [];
 
         if (Wallets::isWallet($payment) && ! in_array((int) $this->wallet['account_id'], array_column($walletAccounts, 'id'), true)) {
@@ -385,6 +421,7 @@ class Checkout extends Component
             'walletAccounts' => $walletAccounts,
             'quote' => $quote,
             'shippingCost' => $shippingCost,
+            'discount' => $discount,
             'total' => $total,
             'itemErrors' => collect($this->getErrorBag()->messages())
                 ->filter(fn (array $messages, string $key) => str_starts_with($key, 'items'))

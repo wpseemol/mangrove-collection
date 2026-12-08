@@ -5,6 +5,7 @@
 
     $newAddress = \App\Livewire\Pages\Checkout::NEW_ADDRESS;
     $freeShipping = $quote['free_shipping'];
+    $currency = Site::currencySymbol();
 @endphp
 
 <div>
@@ -191,42 +192,129 @@
 
                 <aside class="h-fit space-y-5 rounded-2xl border bg-card p-6 lg:sticky lg:top-32">
                     <h2 class="font-heading text-xl font-semibold text-foreground">Your order</h2>
-                    <ul class="max-h-72 space-y-4 overflow-y-auto pt-2 pr-1">
+                    {{-- ~3 lines visible; scroll when the cart has more. --}}
+                    <ul class="max-h-[23rem] space-y-4 overflow-y-auto overscroll-contain pt-2 pr-1">
                         @foreach ($items as $item)
-                            <li wire:key="summary-{{ $item['variant_id'] }}" class="flex gap-3">
-                                <div class="relative size-14 shrink-0 rounded-lg border bg-muted">
-                                    <div class="absolute inset-0 overflow-hidden rounded-lg">
+                            @php
+                                $lineTotal = round((float) $item['price'] * (int) $item['quantity'], 2);
+                            @endphp
+                            <li wire:key="summary-{{ $item['variant_id'] }}" class="space-y-2 border-b border-border/60 pb-4 last:border-0 last:pb-0">
+                                <div class="flex gap-3">
+                                    <div class="relative size-14 shrink-0 overflow-hidden rounded-lg border bg-muted">
                                         <x-remote-image :src="$item['image']" :alt="$item['name']" sizes="56px" />
                                     </div>
-                                    <span class="absolute -top-2 -right-2 flex size-5 items-center justify-center rounded-full bg-primary text-[10px] font-semibold text-white ring-2 ring-card">
-                                        {{ $item['quantity'] }}
+                                    <div class="min-w-0 flex-1">
+                                        <p class="font-bangla line-clamp-2 text-sm text-foreground">{{ $item['name'] }}</p>
+                                        @if ($item['variant_title'])
+                                            <p class="text-xs text-muted-foreground">{{ $item['variant_title'] }}</p>
+                                        @endif
+                                        <p class="mt-0.5 text-xs text-muted-foreground">{{ Site::price($item['price']) }} each</p>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        wire:click="removeItem({{ $item['variant_id'] }})"
+                                        class="text-muted-foreground hover:text-destructive"
+                                        aria-label="Remove {{ $item['name'] }}"
+                                    >
+                                        <x-lucide-x class="size-4" />
+                                    </button>
+                                </div>
+                                <div class="flex items-center justify-between gap-3">
+                                    <x-quantity-input
+                                        size="sm"
+                                        :max="$item['stock'] ?? 100"
+                                        wire:model.live.debounce.300ms="quantities.{{ $item['variant_id'] }}"
+                                    />
+                                    <span
+                                        data-price-amount="{{ $lineTotal }}"
+                                        class="text-sm font-medium whitespace-nowrap text-foreground"
+                                    >
+                                        <span
+                                            wire:ignore
+                                            class="tabular-nums"
+                                            x-data="priceCounter({{ $lineTotal }}, @js($currency))"
+                                            x-text="display"
+                                        >{{ Site::price($lineTotal) }}</span>
                                     </span>
                                 </div>
-                                <div class="min-w-0 flex-1">
-                                    <p class="font-bangla line-clamp-2 text-sm text-foreground">{{ $item['name'] }}</p>
-                                    @if ($item['variant_title'])
-                                        <p class="text-xs text-muted-foreground">{{ $item['variant_title'] }}</p>
-                                    @endif
-                                </div>
-                                <span class="text-sm whitespace-nowrap">{{ Site::price($item['price'] * $item['quantity']) }}</span>
                             </li>
                         @endforeach
                     </ul>
+
+                    <div class="flex gap-2">
+                        <x-ui.input
+                            wire:model="coupon"
+                            placeholder="Coupon code"
+                            class="flex-1"
+                            :invalid="$errors->has('coupon')"
+                            x-on:keydown.enter.prevent="$wire.applyCoupon()"
+                        />
+                        @if ($appliedCoupon)
+                            <x-ui.button type="button" variant="outline" wire:click="clearCoupon">Remove</x-ui.button>
+                        @else
+                            <x-ui.button type="button" variant="outline" wire:click="applyCoupon">Apply</x-ui.button>
+                        @endif
+                    </div>
+                    @error('coupon')
+                        <p class="-mt-3 text-xs text-destructive">{{ $message }}</p>
+                    @enderror
+                    @if ($appliedCoupon)
+                        <p class="-mt-3 text-xs text-primary">Coupon {{ $appliedCoupon }} applied</p>
+                    @endif
+
                     <x-ui.separator />
                     <div class="space-y-2 text-sm">
                         <div class="flex justify-between">
                             <span class="text-muted-foreground">Subtotal</span>
-                            <span class="font-medium text-foreground">{{ Site::price($quote['subtotal']) }}</span>
+                            <span data-price-amount="{{ (float) $quote['subtotal'] }}">
+                                <span
+                                    wire:ignore
+                                    class="font-medium tabular-nums text-foreground"
+                                    x-data="priceCounter({{ (float) $quote['subtotal'] }}, @js($currency))"
+                                    x-text="display"
+                                >{{ Site::price($quote['subtotal']) }}</span>
+                            </span>
                         </div>
                         <div class="flex justify-between">
                             <span class="text-muted-foreground">Delivery</span>
-                            <span class="font-medium text-foreground">{{ $freeShipping ? 'Free' : Site::price($shippingCost) }}</span>
+                            @if ($freeShipping)
+                                <span class="font-medium text-foreground">Free</span>
+                            @else
+                                <span data-price-amount="{{ (float) $shippingCost }}">
+                                    <span
+                                        wire:ignore
+                                        class="font-medium tabular-nums text-foreground"
+                                        x-data="priceCounter({{ (float) $shippingCost }}, @js($currency))"
+                                        x-text="display"
+                                    >{{ Site::price($shippingCost) }}</span>
+                                </span>
+                            @endif
                         </div>
+                        @if ($discount > 0)
+                            <div class="flex justify-between text-primary">
+                                <span>Coupon</span>
+                                <span data-price-amount="{{ (float) $discount }}">
+                                    <span
+                                        wire:ignore
+                                        class="tabular-nums"
+                                        x-data="priceCounter({{ (float) $discount }}, @js($currency))"
+                                        x-text="'- ' + display"
+                                    >- {{ Site::price($discount) }}</span>
+                                </span>
+                            </div>
+                        @endif
                     </div>
                     <x-ui.separator />
                     <div class="flex justify-between text-lg font-semibold text-foreground">
                         <span>Total</span>
-                        <span class="text-primary">{{ Site::price($total) }}</span>
+                        <span data-price-amount="{{ (float) $total }}" class="text-primary">
+                            <span
+                                wire:ignore
+                                class="tabular-nums text-primary"
+                                x-data="priceCounter({{ (float) $total }}, @js($currency))"
+                                x-text="display"
+                            >{{ Site::price($total) }}</span>
+                        </span>
                     </div>
                     <x-ui.button
                         type="submit"

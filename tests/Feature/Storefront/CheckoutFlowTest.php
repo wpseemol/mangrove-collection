@@ -17,6 +17,7 @@ use App\Models\ShippingMethod;
 use App\Models\User;
 use App\Services\CartService;
 use App\Services\CheckoutService;
+use App\Services\SettingsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
@@ -162,6 +163,91 @@ class CheckoutFlowTest extends TestCase
             ->assertOk()
             ->assertSee('Your cart is empty')
             ->assertSee('Add some products before checking out.');
+    }
+
+    public function test_checkout_quantity_changes_use_catalog_prices(): void
+    {
+        $cart = app(CartService::class);
+        $cart->add($this->variant->id, 1);
+
+        Livewire::test(Checkout::class)
+            ->assertSee('250.00 ৳ each')
+            ->assertSee('330.00 ৳')
+            ->set("quantities.{$this->variant->id}", 3)
+            ->assertDispatched('cart-updated', count: 3, subtotal: '750.00 ৳')
+            ->assertSee('750.00 ৳')
+            ->assertSee('830.00 ৳')
+            ->set('address.name', 'Rahim Uddin')
+            ->set('address.phone', '01700000000')
+            ->set('address.full_address', 'House 1, Road 2, Dhanmondi')
+            ->call('placeOrder')
+            ->assertHasNoErrors();
+
+        $order = Order::query()->sole();
+        $this->assertSame('750.00', $order->subtotal);
+        $this->assertSame('830.00', $order->total);
+        $this->assertSame('250.00', $order->items()->value('unit_price'));
+        $this->assertSame(3, $order->items()->value('quantity'));
+        $this->assertTrue($cart->isEmpty());
+    }
+
+    public function test_checkout_ignores_tampered_client_prices(): void
+    {
+        $order = app(CheckoutService::class)->place([
+            'items' => [[
+                'variant_id' => $this->variant->id,
+                'quantity' => 2,
+                'price' => 1,
+                'unit_price' => 1,
+                'line_total' => 2,
+            ]],
+            'shipping_method_id' => $this->shipping->id,
+            'payment_method' => 'cod',
+            'address' => ['name' => 'Rahim Uddin', 'phone' => '01700000000', 'full_address' => 'House 1'],
+        ], null);
+
+        $this->assertSame('500.00', $order->subtotal);
+        $this->assertSame('580.00', $order->total);
+        $this->assertSame('250.00', $order->items()->value('unit_price'));
+    }
+
+    public function test_checkout_applies_and_clears_a_coupon(): void
+    {
+        app(SettingsService::class)->update([
+            'coupon_code' => 'SAVE10',
+            'coupon_type' => 'percent',
+            'coupon_value' => 10,
+        ]);
+        app(CartService::class)->add($this->variant->id, 2);
+
+        Livewire::test(Checkout::class)
+            ->assertSee('Coupon code')
+            ->set('coupon', 'wrong')
+            ->call('applyCoupon')
+            ->assertHasErrors(['coupon'])
+            ->assertSet('appliedCoupon', null)
+            ->set('coupon', 'save10')
+            ->call('applyCoupon')
+            ->assertHasNoErrors()
+            ->assertSet('appliedCoupon', 'SAVE10')
+            ->assertSee('Coupon SAVE10 applied')
+            ->assertSee('- 50.00 ৳')
+            ->assertSee('530.00 ৳')
+            ->call('clearCoupon')
+            ->assertSet('appliedCoupon', null)
+            ->assertDontSee('Coupon SAVE10 applied')
+            ->set('coupon', 'SAVE10')
+            ->call('applyCoupon')
+            ->set('address.name', 'Rahim Uddin')
+            ->set('address.phone', '01700000000')
+            ->set('address.full_address', 'House 1, Road 2, Dhanmondi')
+            ->call('placeOrder')
+            ->assertHasNoErrors();
+
+        $order = Order::query()->sole();
+        $this->assertSame('500.00', $order->subtotal);
+        $this->assertSame('50.00', $order->discount);
+        $this->assertSame('530.00', $order->total);
     }
 
     public function test_checkout_validates_the_address_and_keeps_the_cart(): void
