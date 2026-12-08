@@ -4,7 +4,7 @@
  *
  *   x-data="cartDrawerPanel($wire.entangle('open'))"
  *
- * Opens when Livewire sets `open` (cart-add / cart-open); auto-closes after a
+ * Opens when Livewire sets `open` after cart-add; auto-closes after a
  * short delay unless the pointer is over the drawer.
  */
 const AUTO_CLOSE_MS = 4500

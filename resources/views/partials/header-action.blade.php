@@ -1,11 +1,11 @@
-{{-- One round icon shortcut in the site header. Expects: $icon, $label, $caption, $class; either $opensDrawer (cart) or $href (+ optional $external). --}}
-@if ($opensDrawer ?? false)
-    <button
-        type="button"
+{{-- One round icon shortcut in the site header. Expects: $href, $icon, $label, $caption, $class; optional $external, $cart (live badge + subtotal). --}}
+@if ($cart ?? false)
+    <a
+        href="{{ $href }}"
+        wire:navigate
         x-data="cartSummary({{ Site::cartCount() }}, @js(Site::price(app(\App\Services\CartService::class)->subtotal())), @js(Site::currencySymbol()))"
         x-on:cart-updated.window="update($event.detail)"
-        x-on:click.prevent="Livewire.dispatch('cart-open')"
-        aria-label="Open cart"
+        aria-label="Cart"
         class="{{ \App\Support\Tw::merge('group flex items-center gap-2.5 rounded-lg px-2 py-1.5 transition-colors hover:bg-muted', $class ?? '') }}"
     >
         <span class="relative flex size-10 items-center justify-center rounded-full bg-secondary text-primary transition-colors group-hover:bg-primary group-hover:text-white">
@@ -21,7 +21,7 @@
             <span class="block text-[11px] text-muted-foreground" x-text="caption">{{ $caption }}</span>
             <span class="block text-sm font-semibold text-foreground" x-text="subtotal">{{ $label }}</span>
         </span>
-    </button>
+    </a>
 @else
     <a
         href="{{ $href }}"

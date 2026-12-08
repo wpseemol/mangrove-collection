@@ -80,11 +80,12 @@ $menuLinks = [
             ])
             @endif
             @include('partials.header-action', [
+            'href' => route('cart'),
             'icon' => 'shopping-bag',
             'caption' => Site::cartCount().' item'.(Site::cartCount() === 1 ? '' : 's'),
             'label' => Site::price(app(\App\Services\CartService::class)->subtotal()),
             'class' => 'hidden md:flex',
-            'opensDrawer' => true,
+            'cart' => true,
             ])
         </nav>
     </div>

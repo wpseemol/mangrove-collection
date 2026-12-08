@@ -62,19 +62,20 @@ class CheckoutFlowTest extends TestCase
         $this->assertTrue($cart->isEmpty());
     }
 
-    public function test_cart_drawer_opens_lists_items_and_updates_quantities(): void
+    public function test_cart_drawer_opens_on_add_lists_items_and_quantity_edits_do_not_open_it(): void
     {
         $cart = app(CartService::class);
-        $cart->add($this->variant->id, 2);
 
         Livewire::test(CartManager::class)
             ->assertSet('open', false)
-            ->dispatch('cart-open')
+            ->dispatch('cart-add', variantId: $this->variant->id, quantity: 2, slug: 'sundarbans-honey')
             ->assertSet('open', true)
             ->assertSee('Your cart')
             ->assertSee('Sundarbans Honey')
             ->assertSee('View all categories')
+            ->set('open', false)
             ->set("quantities.{$this->variant->id}", 4)
+            ->assertSet('open', false)
             ->assertDispatched('cart-updated', count: 4, subtotal: '1,000.00 ৳')
             ->call('remove', $this->variant->id)
             ->assertDispatched('cart-updated', count: 0)

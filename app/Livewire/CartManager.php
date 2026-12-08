@@ -15,11 +15,8 @@ use Livewire\Component;
  *   Livewire.dispatch('cart-add', { variantId: 12, quantity: 1, buyNow: false, slug: 'hilsa' })
  *
  * Afterwards it dispatches `cart-updated` (with `count`) so the header badges refresh,
- * and opens the right-side mini-cart drawer (unless buy-now).
- *
- *   Livewire.dispatch('cart-open')
- *
- * opens the drawer without adding anything.
+ * and opens the right-side mini-cart drawer only for a successful add (not buy-now,
+ * quantity edits, or header/mobile cart navigation — those go to the cart page).
  */
 class CartManager extends Component
 {

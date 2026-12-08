@@ -83,13 +83,12 @@ class LayoutTest extends TestCase
             ->assertSee('3 items')
             ->assertSee('750.00', false)
             ->assertSee('x-on:cart-updated.window', false)
-            ->assertSee("Livewire.dispatch('cart-open')", false)
-            ->assertSee('aria-label="Open cart"', false)
+            ->assertSee('aria-label="Cart"', false)
             ->assertSeeLivewire(CartManager::class);
 
-        // Header cart must be a button that opens the drawer — not an <a href="/cart"> like Sign in / Orders.
+        // Header cart links to the cart page (drawer opens only after add-to-cart).
         $this->assertMatchesRegularExpression(
-            '/<button[^>]*x-on:click\.prevent="Livewire\.dispatch\(\'cart-open\'\)"[^>]*aria-label="Open cart"/s',
+            '/<a[^>]+href="[^"]*\/cart"[^>]*aria-label="Cart"/s',
             $response->getContent(),
         );
     }
