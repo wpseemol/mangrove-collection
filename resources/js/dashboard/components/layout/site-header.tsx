@@ -40,35 +40,41 @@ function crumbsFor(pathname: string): Crumb[] {
 export function SiteHeader() {
   const { pathname } = useLocation()
   const crumbs = crumbsFor(pathname)
+  const current = crumbs[crumbs.length - 1]
 
   return (
-    <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-background/95 px-4 backdrop-blur supports-backdrop-filter:bg-background/80 lg:px-6">
-      <SidebarTrigger className="-ml-1" />
-      <Separator orientation="vertical" className="mx-1 data-[orientation=vertical]:h-4" />
-      <Breadcrumb>
-        <BreadcrumbList>
+    <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur supports-backdrop-filter:bg-background/80 sm:px-4 lg:px-6">
+      <SidebarTrigger className="-ml-1 shrink-0" />
+      <Separator orientation="vertical" className="mx-1 hidden data-[orientation=vertical]:h-4 sm:block" />
+      <Breadcrumb className="min-w-0 flex-1 overflow-hidden">
+        <BreadcrumbList className="flex-nowrap">
           <BreadcrumbItem className="hidden md:block">
             <BreadcrumbLink asChild>
               <Link to="/">Admin</Link>
             </BreadcrumbLink>
           </BreadcrumbItem>
-          {crumbs.map((crumb) => (
-            <Fragment key={crumb.label}>
-              <BreadcrumbSeparator className="hidden md:block" />
-              <BreadcrumbItem>
-                {crumb.to ? (
-                  <BreadcrumbLink asChild>
-                    <Link to={crumb.to}>{crumb.label}</Link>
-                  </BreadcrumbLink>
-                ) : (
-                  <BreadcrumbPage>{crumb.label}</BreadcrumbPage>
-                )}
-              </BreadcrumbItem>
-            </Fragment>
-          ))}
+          {crumbs.map((crumb, index) => {
+            const isLast = index === crumbs.length - 1
+            const showOnMobile = isLast
+
+            return (
+              <Fragment key={`${crumb.label}-${index}`}>
+                <BreadcrumbSeparator className="hidden md:block" />
+                <BreadcrumbItem className={showOnMobile ? 'min-w-0' : 'hidden md:block'}>
+                  {crumb.to && !isLast ? (
+                    <BreadcrumbLink asChild>
+                      <Link to={crumb.to}>{crumb.label}</Link>
+                    </BreadcrumbLink>
+                  ) : (
+                    <BreadcrumbPage className="truncate">{current?.label ?? crumb.label}</BreadcrumbPage>
+                  )}
+                </BreadcrumbItem>
+              </Fragment>
+            )
+          })}
         </BreadcrumbList>
       </Breadcrumb>
-      <div className="ml-auto">
+      <div className="ml-auto shrink-0">
         <ThemeToggle />
       </div>
     </header>

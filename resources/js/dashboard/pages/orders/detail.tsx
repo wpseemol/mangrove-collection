@@ -1,5 +1,19 @@
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, Check, ExternalLink, FileText, Loader2, Mail, PackageX, Phone, StickyNote, Trash2, Truck, UserRound } from 'lucide-react'
+import {
+  ArrowLeft,
+  Check,
+  ChevronDown,
+  ExternalLink,
+  FileText,
+  Loader2,
+  Mail,
+  PackageX,
+  Phone,
+  StickyNote,
+  Trash2,
+  Truck,
+  UserRound,
+} from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
@@ -21,6 +35,13 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
@@ -90,6 +111,8 @@ export function OrderDetailPage() {
     )
   }
 
+  const next = NEXT_STEP[order.status]
+
   return (
     <>
       <div>
@@ -99,83 +122,150 @@ export function OrderDetailPage() {
           </Link>
         </Button>
         <PageHeader
-          title={`Order ${order.order_number}`}
-          description={`Placed ${formatDateTime(order.created_at)}`}
-          actions={
-            <div className="flex flex-wrap items-center gap-2">
-              <StatusBadge status={order.status} />
-              <Badge variant="outline" className={cn('border-0 ring-1 ring-inset', PAYMENT_STATUS_TONE[order.payment_status])}>
-                {PAYMENT_STATUS_LABEL[order.payment_status]}
-              </Badge>
-              <Button size="sm" variant="outline" onClick={() => openPrint([order.id], 'invoice')}>
-                <FileText /> Invoice
-              </Button>
-              <Button size="sm" variant="outline" onClick={() => openPrint([order.id], 'delivery')}>
-                <Truck /> Delivery slip
-              </Button>
-              <DeleteOrderButton order={order} />
-            </div>
+          title={
+            <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span>Order</span>
+              <CopyableText
+                value={order.order_number}
+                label="Copy order number"
+                className="font-mono text-xl font-semibold tracking-tight sm:text-2xl"
+              />
+            </span>
           }
+          description={`Placed ${formatDateTime(order.created_at)}`}
+          actions={<OrderHeaderActions order={order} />}
         />
       </div>
 
       <div className="grid items-start gap-4 lg:grid-cols-3">
-        <div className="space-y-4 lg:col-span-2">
+        <div className="order-2 space-y-4 lg:order-1 lg:col-span-2">
           <ItemsCard order={order} />
           {order.payments && order.payments.length > 0 && <PaymentsCard order={order} />}
         </div>
-        <div className="space-y-4">
+        <div className="order-1 space-y-4 lg:order-2">
           <StatusCard key={`${order.id}-${order.status}-${order.payment_status}`} order={order} />
           <CustomerCard order={order} />
           <NoteCard key={`${order.id}-note`} order={order} />
         </div>
       </div>
+
+      {next && <StickyNextStepBar order={order} next={next} />}
     </>
   )
 }
 
-function DeleteOrderButton({ order }: { order: Order }) {
+function OrderHeaderActions({ order }: { order: Order }) {
+  const { open: openDelete, dialog: deleteDialog } = useDeleteOrderDialog(order)
+
+  return (
+    <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+      <StatusBadge status={order.status} />
+      <Badge variant="outline" className={cn('border-0 ring-1 ring-inset', PAYMENT_STATUS_TONE[order.payment_status])}>
+        {PAYMENT_STATUS_LABEL[order.payment_status]}
+      </Badge>
+
+      <div className="hidden items-center gap-2 md:flex">
+        <Button size="sm" variant="outline" onClick={() => openPrint([order.id], 'invoice')}>
+          <FileText /> Invoice
+        </Button>
+        <Button size="sm" variant="outline" onClick={() => openPrint([order.id], 'delivery')}>
+          <Truck /> Delivery slip
+        </Button>
+        <Button size="sm" variant="outline" className="text-destructive hover:text-destructive" onClick={openDelete}>
+          <Trash2 /> Delete
+        </Button>
+      </div>
+
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button size="sm" variant="outline" className="ml-auto md:hidden">
+            Actions
+            <ChevronDown />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-48">
+          <DropdownMenuItem onClick={() => openPrint([order.id], 'invoice')}>
+            <FileText /> Invoice
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => openPrint([order.id], 'delivery')}>
+            <Truck /> Delivery slip
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem variant="destructive" onSelect={openDelete}>
+            <Trash2 /> Delete
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      {deleteDialog}
+    </div>
+  )
+}
+
+function StickyNextStepBar({ order, next }: { order: Order; next: { status: OrderStatus; label: string } }) {
+  const update = useUpdateOrder()
+
+  return (
+    <div className="sticky bottom-0 z-20 -mx-3 mt-2 border-t bg-background/95 px-3 py-3 backdrop-blur supports-backdrop-filter:bg-background/85 sm:-mx-4 sm:px-4 lg:hidden">
+      <Button
+        className="w-full"
+        disabled={update.isPending}
+        onClick={() =>
+          update.mutate(
+            { id: order.id, status: next.status },
+            {
+              onSuccess: (updated) => toast.success(statusToast(updated)),
+              onError: (e) => toast.error(errorMessage(e)),
+            },
+          )
+        }
+      >
+        {update.isPending && update.variables?.status === next.status && <Loader2 className="animate-spin" />}
+        {next.label}
+      </Button>
+    </div>
+  )
+}
+
+function useDeleteOrderDialog(order: Order) {
   const navigate = useNavigate()
   const remove = useDeleteOrders()
   const [open, setOpen] = useState(false)
 
-  return (
-    <>
-      <Button size="sm" variant="outline" className="text-destructive hover:text-destructive" onClick={() => setOpen(true)}>
-        <Trash2 /> Delete
-      </Button>
-      <AlertDialog open={open} onOpenChange={setOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete order {order.order_number}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Use this for spam, test or duplicate orders. Items go back into stock, the customer is not notified, and the order is removed permanently.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Keep</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              disabled={remove.isPending}
-              onClick={(e) => {
-                e.preventDefault()
-                remove.mutate([order.id], {
-                  onSuccess: () => {
-                    toast.success(`Order ${order.order_number} deleted.`)
-                    navigate('/orders', { replace: true })
-                  },
-                  onError: (err) => toast.error(errorMessage(err)),
-                })
-              }}
-            >
-              {remove.isPending && <Loader2 className="animate-spin" />}
-              Delete permanently
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </>
+  const dialog = (
+    <AlertDialog open={open} onOpenChange={setOpen}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Delete order {order.order_number}?</AlertDialogTitle>
+          <AlertDialogDescription>
+            Use this for spam, test or duplicate orders. Items go back into stock, the customer is not notified, and the order is removed permanently.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Keep</AlertDialogCancel>
+          <AlertDialogAction
+            variant="destructive"
+            disabled={remove.isPending}
+            onClick={(e) => {
+              e.preventDefault()
+              remove.mutate([order.id], {
+                onSuccess: () => {
+                  toast.success(`Order ${order.order_number} deleted.`)
+                  navigate('/orders', { replace: true })
+                },
+                onError: (err) => toast.error(errorMessage(err)),
+              })
+            }}
+          >
+            {remove.isPending && <Loader2 className="animate-spin" />}
+            Delete permanently
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   )
+
+  return { open: () => setOpen(true), dialog }
 }
 
 function ItemsCard({ order }: { order: Order }) {
@@ -337,7 +427,7 @@ function StatusCard({ order }: { order: Order }) {
         )}
 
         {next && (
-          <Button className="w-full" disabled={update.isPending} onClick={() => save({ status: next.status })}>
+          <Button className="hidden w-full lg:inline-flex" disabled={update.isPending} onClick={() => save({ status: next.status })}>
             {update.isPending && update.variables?.status === next.status && <Loader2 className="animate-spin" />}
             {next.label}
           </Button>

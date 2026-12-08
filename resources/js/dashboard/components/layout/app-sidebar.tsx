@@ -19,12 +19,14 @@ import {
   Tags,
   Users,
   Wallet,
+  X,
   type LucideIcon,
 } from 'lucide-react'
 import { Link, useLocation } from 'react-router'
 
 import { useLogout } from '@/components/layout/use-logout'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -141,8 +143,8 @@ export function AppSidebar() {
     <Sidebar collapsible="icon">
       <SidebarHeader>
         <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton size="lg" asChild className="hover:bg-sidebar-accent/60">
+          <SidebarMenuItem className="flex items-center gap-1">
+            <SidebarMenuButton size="lg" asChild className="flex-1 hover:bg-sidebar-accent/60">
               <Link to="/" onClick={() => setOpenMobile(false)}>
                 <img
                   src="/assets/logo.png"
@@ -157,6 +159,18 @@ export function AppSidebar() {
                 </div>
               </Link>
             </SidebarMenuButton>
+            {isMobile && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="shrink-0 text-sidebar-foreground hover:bg-sidebar-accent hover:text-white"
+                aria-label="Close menu"
+                onClick={() => setOpenMobile(false)}
+              >
+                <X />
+              </Button>
+            )}
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>

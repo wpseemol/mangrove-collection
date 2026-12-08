@@ -13,9 +13,9 @@ export function DashboardLayout() {
   return (
     <SidebarProvider open={sidebarOpen} onOpenChange={(open) => dispatch(setSidebarOpen(open))}>
       <AppSidebar />
-      <SidebarInset className="bg-surface">
+      <SidebarInset className="min-w-0 bg-surface">
         <SiteHeader />
-        <div className="flex flex-1 flex-col gap-6 p-4 lg:p-6">
+        <div className="flex min-w-0 flex-1 flex-col gap-4 p-3 sm:gap-5 sm:p-4 lg:gap-6 lg:p-6">
           <Outlet />
         </div>
       </SidebarInset>

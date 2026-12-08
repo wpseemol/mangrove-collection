@@ -122,9 +122,10 @@ export function PaymentsPage() {
       <PageHeader
         title="Payments"
         description="Check each bKash, Nagad or Rocket transaction ID against your wallet statement, then verify or reject it."
+        descriptionClassName="hidden sm:block"
         actions={
           admin && (
-            <Button variant="outline" asChild>
+            <Button variant="outline" asChild className="w-full sm:w-auto">
               <Link to="/payment-accounts">Payment accounts</Link>
             </Button>
           )
@@ -133,7 +134,7 @@ export function PaymentsPage() {
 
       <Card className="gap-0 overflow-hidden py-0">
         <div className="flex flex-col gap-3 border-b p-4 lg:flex-row lg:items-center lg:justify-between">
-          <Tabs value={tab} onValueChange={(value) => updateParams({ tab: value })}>
+          <Tabs value={tab} onValueChange={(value) => updateParams({ tab: value })} className="max-w-full overflow-x-auto overflow-y-hidden">
             <TabsList>
               {TABS.map((t) => (
                 <TabsTrigger key={t.value} value={t.value} className="gap-1.5">
@@ -154,7 +155,7 @@ export function PaymentsPage() {
           </Tabs>
 
           <div className="flex flex-col gap-2 sm:flex-row">
-            <div className="relative sm:w-72">
+            <div className="relative w-full sm:w-72">
               <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={search}
@@ -165,7 +166,7 @@ export function PaymentsPage() {
               />
             </div>
             <Select value={method} onValueChange={(value) => updateParams({ method: value })}>
-              <SelectTrigger className="sm:w-40" aria-label="Filter by wallet">
+              <SelectTrigger className="w-full sm:w-40" aria-label="Filter by wallet">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -206,16 +207,17 @@ export function PaymentsPage() {
 
                 return (
                   <TableRow key={payment.id}>
-                    <TableCell className="pl-4">
+                    <TableCell className="max-w-32 whitespace-normal pl-4 sm:max-w-none">
                       <p className="font-mono text-sm font-medium">{order?.order_number}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {order?.customer_name} · {order?.customer_phone}
+                      <p className="text-xs text-muted-foreground wrap-break-word">
+                        {order?.customer_name}
+                        <span className="hidden sm:inline"> · {order?.customer_phone}</span>
                       </p>
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2.5">
                         <WalletMark method={payment.method} />
-                        <div>
+                        <div className="min-w-0">
                           <p className="font-mono text-sm">{formatWalletNumber(payment.account_number)}</p>
                           <p className="text-xs text-muted-foreground">{payment.action ?? WALLETS[payment.method].name}</p>
                         </div>
@@ -233,12 +235,20 @@ export function PaymentsPage() {
                     </TableCell>
                     <TableCell className="pr-4 text-right">
                       {payment.status === 'submitted' ? (
-                        <div className="flex justify-end gap-2">
-                          <Button size="sm" variant="outline" onClick={() => setRejecting(payment)}>
-                            <XCircle /> Reject
+                        <div className="flex justify-end gap-1.5 sm:gap-2">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="px-2 sm:px-3"
+                            onClick={() => setRejecting(payment)}
+                            aria-label="Reject payment"
+                          >
+                            <XCircle />
+                            <span className="hidden sm:inline">Reject</span>
                           </Button>
-                          <Button size="sm" onClick={() => setVerifying(payment)}>
-                            <CircleCheck /> Verify
+                          <Button size="sm" className="px-2 sm:px-3" onClick={() => setVerifying(payment)} aria-label="Verify payment">
+                            <CircleCheck />
+                            <span className="hidden sm:inline">Verify</span>
                           </Button>
                         </div>
                       ) : (

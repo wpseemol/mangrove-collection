@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import {
   CalendarDays,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Eye,
@@ -181,8 +182,9 @@ export function OrdersPage() {
       <PageHeader
         title="Orders"
         description="Move each order along as you pack, ship and deliver it. Select orders to print invoices or a delivery sheet."
+        descriptionClassName="hidden sm:block"
         actions={
-          <Button asChild>
+          <Button asChild className="w-full sm:w-auto">
             <Link to="/orders/new">
               <Plus /> New order
             </Link>
@@ -213,12 +215,12 @@ export function OrdersPage() {
           </Tabs>
 
           <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
-            <div className="relative lg:w-72">
+            <div className="relative w-full lg:w-72">
               <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Order no., name, phone or email" className="pl-8" aria-label="Search orders" />
             </div>
             <Select value={payment} onValueChange={(value) => updateParams({ payment: value })}>
-              <SelectTrigger className="lg:w-40" aria-label="Filter by payment">
+              <SelectTrigger className="w-full lg:w-40" aria-label="Filter by payment">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -230,57 +232,93 @@ export function OrdersPage() {
                 ))}
               </SelectContent>
             </Select>
-            <div className="flex items-center gap-2">
-              <CalendarDays className="size-4 shrink-0 text-muted-foreground" />
-              <Input type="date" value={from} max={to || today()} onChange={(e) => updateParams({ from: e.target.value })} className="w-38" aria-label="From date" />
-              <span className="text-sm text-muted-foreground">to</span>
-              <Input type="date" value={to} min={from || undefined} max={today()} onChange={(e) => updateParams({ to: e.target.value })} className="w-38" aria-label="To date" />
-            </div>
-            <div className="flex items-center gap-2 lg:ml-auto">
-              <Button variant="outline" size="sm" onClick={() => updateParams({ from: today(), to: today() })}>
-                Today
-              </Button>
-              {(from || to) && (
-                <Button variant="ghost" size="sm" onClick={() => updateParams({ from: null, to: null })}>
-                  <X /> Clear dates
+            <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center">
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <CalendarDays className="size-4 shrink-0 text-muted-foreground" />
+                <Input type="date" value={from} max={to || today()} onChange={(e) => updateParams({ from: e.target.value })} className="min-w-0 flex-1 sm:w-38 sm:flex-none" aria-label="From date" />
+                <span className="shrink-0 text-sm text-muted-foreground">to</span>
+                <Input type="date" value={to} min={from || undefined} max={today()} onChange={(e) => updateParams({ to: e.target.value })} className="min-w-0 flex-1 sm:w-38 sm:flex-none" aria-label="To date" />
+              </div>
+              <div className="flex items-center gap-2 lg:ml-auto">
+                <Button variant="outline" size="sm" onClick={() => updateParams({ from: today(), to: today() })}>
+                  Today
                 </Button>
-              )}
+                {(from || to) && (
+                  <Button variant="ghost" size="sm" onClick={() => updateParams({ from: null, to: null })}>
+                    <X /> Clear dates
+                  </Button>
+                )}
+              </div>
             </div>
           </div>
         </div>
 
         {selectedIds.length > 0 && (
           <div className="flex flex-wrap items-center gap-2 border-b bg-primary/5 px-4 py-2.5">
-            <p className="mr-2 text-sm">
+            <p className="mr-auto text-sm sm:mr-2">
               <span className="font-semibold">{selectedIds.length}</span> selected · <span className="tabular-nums">{formatPrice(selectedTotal)}</span>
             </p>
-            <Button size="sm" variant="outline" onClick={() => openPrint(selectedIds, 'invoice')}>
-              <FileText /> Print invoices
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => openPrint(selectedIds, 'delivery')}>
-              <Truck /> Delivery sheet
-            </Button>
+
+            <div className="hidden items-center gap-2 sm:flex">
+              <Button size="sm" variant="outline" onClick={() => openPrint(selectedIds, 'invoice')}>
+                <FileText /> Print invoices
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => openPrint(selectedIds, 'delivery')}>
+                <Truck /> Delivery sheet
+              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button size="sm" variant="outline" disabled={bulkStatus.isPending}>
+                    {bulkStatus.isPending && <Loader2 className="animate-spin" />}
+                    Change status
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start">
+                  <DropdownMenuLabel>Mark selected as</DropdownMenuLabel>
+                  {ORDER_STATUSES.filter((s) => s !== 'pending').map((s) => (
+                    <DropdownMenuItem key={s} onClick={() => markAll(s)} variant={s === 'cancelled' ? 'destructive' : 'default'}>
+                      {ORDER_STATUS_LABEL[s]}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <Button size="sm" variant="outline" className="text-destructive hover:text-destructive" onClick={() => setConfirmDelete(selectedIds)}>
+                <Trash2 /> Delete
+              </Button>
+            </div>
+
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button size="sm" variant="outline" disabled={bulkStatus.isPending}>
+                <Button size="sm" variant="outline" className="sm:hidden" disabled={bulkStatus.isPending}>
                   {bulkStatus.isPending && <Loader2 className="animate-spin" />}
-                  Change status
+                  Bulk actions
+                  <ChevronDown />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="start">
+              <DropdownMenuContent align="end" className="w-52">
+                <DropdownMenuItem onClick={() => openPrint(selectedIds, 'invoice')}>
+                  <FileText /> Print invoices
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => openPrint(selectedIds, 'delivery')}>
+                  <Truck /> Delivery sheet
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
                 <DropdownMenuLabel>Mark selected as</DropdownMenuLabel>
                 {ORDER_STATUSES.filter((s) => s !== 'pending').map((s) => (
                   <DropdownMenuItem key={s} onClick={() => markAll(s)} variant={s === 'cancelled' ? 'destructive' : 'default'}>
                     {ORDER_STATUS_LABEL[s]}
                   </DropdownMenuItem>
                 ))}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem variant="destructive" onClick={() => setConfirmDelete(selectedIds)}>
+                  <Trash2 /> Delete
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            <Button size="sm" variant="outline" className="text-destructive hover:text-destructive" onClick={() => setConfirmDelete(selectedIds)}>
-              <Trash2 /> Delete
-            </Button>
-            <Button size="sm" variant="ghost" className="ml-auto" onClick={() => setSelected(new Set())}>
-              Clear selection
+
+            <Button size="sm" variant="ghost" className="sm:ml-auto" onClick={() => setSelected(new Set())}>
+              Clear
+              <span className="hidden sm:inline"> selection</span>
             </Button>
           </div>
         )}
@@ -324,16 +362,18 @@ export function OrdersPage() {
                     <TableCell className="pl-4" onClick={(e) => e.stopPropagation()}>
                       <Checkbox checked={checked} onCheckedChange={(on) => toggle(order.id, on === true)} aria-label={`Select order ${order.order_number}`} />
                     </TableCell>
-                    <TableCell>
-                      <Link to={`/orders/${order.id}`} className="font-mono text-sm font-medium hover:text-primary" onClick={(e) => e.stopPropagation()}>
-                        {order.order_number}
-                      </Link>
+                    <TableCell onClick={(e) => e.stopPropagation()}>
+                      <CopyableText
+                        value={order.order_number}
+                        label="Copy order number"
+                        className="font-mono text-sm font-medium"
+                      />
                       <p className="text-xs text-muted-foreground">
                         {formatDate(order.created_at)} · {order.items_count ?? 0} item{order.items_count === 1 ? '' : 's'}
                       </p>
                     </TableCell>
-                    <TableCell>
-                      <p className="text-sm">{order.customer.name}</p>
+                    <TableCell className="max-w-28 whitespace-normal sm:max-w-none">
+                      <p className="text-sm leading-snug wrap-break-word">{order.customer.name}</p>
                       <CopyableText
                         value={order.customer.phone}
                         label="Copy phone number"
@@ -348,7 +388,15 @@ export function OrdersPage() {
                       <p className="mt-0.5 text-xs text-muted-foreground">{PAYMENT_METHOD_LABEL[order.payment_method]}</p>
                     </TableCell>
                     <TableCell>
-                      <StatusBadge status={order.status} />
+                      <div className="flex flex-col items-start gap-1">
+                        <StatusBadge status={order.status} />
+                        <Badge
+                          variant="outline"
+                          className={cn('border-0 text-[10px] ring-1 ring-inset md:hidden', PAYMENT_STATUS_TONE[order.payment_status])}
+                        >
+                          {PAYMENT_STATUS_LABEL[order.payment_status]}
+                        </Badge>
+                      </div>
                     </TableCell>
                     <TableCell className="text-right font-medium tabular-nums">{formatPrice(order.total, order.currency)}</TableCell>
                     <TableCell className="hidden text-right lg:table-cell" onClick={(e) => e.stopPropagation()}>
