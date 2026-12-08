@@ -258,7 +258,7 @@ function SecretField({
           ? `Showing the saved value. It hides again in ${REVEAL_SECONDS} seconds.`
           : stored
             ? 'Saved and encrypted. Use the eye to view it, type a new value to replace it, or clear the field to remove it.'
-            : 'Stored encrypted. Viewing it later needs your password.'
+            : 'Will be stored encrypted after you save. Viewing a saved value later needs your password.'
       }
     >
       <div className="relative">

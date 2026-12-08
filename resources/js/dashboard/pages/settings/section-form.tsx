@@ -90,7 +90,7 @@ export function SectionForm({
         <div className="grid min-w-0 content-start gap-4">
           {section.id === 'mail' && <MailPresets onApply={(values) => Object.entries(values).forEach(([key, value]) => set(key, value))} />}
           {section.cards.map((card) => (
-            <SettingsCard key={card.title} card={card} draft={draft} errors={errors} onChange={set} />
+            <SettingsCard key={card.title} card={card} draft={draft} initial={initial} errors={errors} onChange={set} />
           ))}
         </div>
 

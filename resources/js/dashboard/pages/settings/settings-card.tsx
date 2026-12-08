@@ -7,33 +7,84 @@ import { cn } from '@/lib/utils'
 
 import type { Draft, DraftValue, Errors } from './draft'
 import { RevealSecretDialog } from './reveal-secret-dialog'
-import type { CardDef } from './sections'
+import type { CardDef, FieldDef } from './sections'
 import { SettingField } from './setting-field'
 
+const SECRET_MASK = '********'
 const CREDENTIAL_UNLOCK_SECONDS = 60
+
+/** True only when the server already has credential values — empty first-time forms stay editable. */
+export function hasSavedCredentials(card: CardDef, initial: Draft): boolean {
+  if (!card.lockCredentials) {
+    return false
+  }
+
+  return card.fields.some((field) => {
+    if (!field.credential) {
+      return false
+    }
+
+    const value = String(initial[field.key] ?? '').trim()
+
+    if (!value) {
+      return false
+    }
+
+    // Secrets only count as saved when the API returned the mask (never treat in-progress typing as saved).
+    if (field.kind === 'secret') {
+      return value === SECRET_MASK
+    }
+
+    // Defaults like mail port 587 are always present and must not force the lock.
+    if (field.kind === 'number') {
+      return false
+    }
+
+    return true
+  })
+}
+
+function openFields(card: CardDef): FieldDef[] {
+  return card.fields.filter((field) => !field.credential)
+}
+
+function credentialFields(card: CardDef): FieldDef[] {
+  return card.fields.filter((field) => field.credential)
+}
 
 export function SettingsCard({
   card,
   draft,
+  initial,
   errors,
   onChange,
 }: {
   card: CardDef
   draft: Draft
+  initial: Draft
   errors: Errors
   onChange: (key: string, value: DraftValue) => void
 }) {
+  const saved = useMemo(() => hasSavedCredentials(card, initial), [card, initial])
   const [open, setOpen] = useState(() => !card.collapsible || Boolean(card.defaultOpen))
-  const [unlocked, setUnlocked] = useState(() => !card.lockCredentials)
+  const [unlocked, setUnlocked] = useState(false)
   const [asking, setAsking] = useState(false)
   const [revealedSecret, setRevealedSecret] = useState<string | null>(null)
 
-  const switchFields = useMemo(() => card.fields.filter((field) => field.kind === 'switch'), [card.fields])
-  const credentialFields = useMemo(() => card.fields.filter((field) => field.kind !== 'switch'), [card.fields])
+  const visibleFields = useMemo(() => openFields(card), [card])
+  const lockedFields = useMemo(() => credentialFields(card), [card])
   const secretField = useMemo(() => card.fields.find((field) => field.kind === 'secret'), [card.fields])
 
+  // After a save that stores credentials for the first time, fold them away again.
   useEffect(() => {
-    if (!card.lockCredentials || !unlocked) {
+    if (saved) {
+      setUnlocked(false)
+      setRevealedSecret(null)
+    }
+  }, [saved, initial])
+
+  useEffect(() => {
+    if (!saved || !unlocked) {
       return
     }
 
@@ -43,14 +94,14 @@ export function SettingsCard({
     }, CREDENTIAL_UNLOCK_SECONDS * 1000)
 
     return () => window.clearTimeout(timer)
-  }, [card.lockCredentials, unlocked])
+  }, [saved, unlocked])
 
   const lock = () => {
     setUnlocked(false)
     setRevealedSecret(null)
   }
 
-  const showCredentials = card.lockCredentials ? unlocked : true
+  const showCredentials = !saved || unlocked
 
   return (
     <Card>
@@ -73,14 +124,14 @@ export function SettingsCard({
 
       {open && (
         <CardContent className="grid gap-4 sm:grid-cols-2">
-          {switchFields.map((field) => (
+          {visibleFields.map((field) => (
             <SettingField key={field.key} field={field} value={draft[field.key]} errors={errors} onChange={(value) => onChange(field.key, value)} />
           ))}
 
-          {credentialFields.length > 0 &&
+          {lockedFields.length > 0 &&
             (showCredentials ? (
               <>
-                {credentialFields.map((field) => (
+                {lockedFields.map((field) => (
                   <SettingField
                     key={field.key}
                     field={field}
@@ -91,7 +142,7 @@ export function SettingsCard({
                     onSecretHidden={() => setRevealedSecret(null)}
                   />
                 ))}
-                {card.lockCredentials && (
+                {saved && (
                   <div className="flex items-center justify-between gap-3 rounded-lg border bg-muted/40 p-3 sm:col-span-2">
                     <p className="text-xs text-muted-foreground">Credentials stay visible for {CREDENTIAL_UNLOCK_SECONDS} seconds, then hide again.</p>
                     <Button type="button" variant="outline" size="sm" onClick={lock}>
@@ -108,7 +159,7 @@ export function SettingsCard({
                   </span>
                   <div>
                     <p className="text-sm font-medium">Credentials hidden</p>
-                    <p className="text-xs text-muted-foreground">Enter your admin password to view or edit Client ID, secret, and redirect URI.</p>
+                    <p className="text-xs text-muted-foreground">Enter your admin password to view or edit the saved credentials.</p>
                   </div>
                 </div>
                 <Button type="button" variant="outline" size="sm" onClick={() => setAsking(true)} disabled={!secretField}>
@@ -126,7 +177,7 @@ export function SettingsCard({
           open={asking}
           onOpenChange={setAsking}
           title="Show credentials"
-          description="Confirm your account password to view and edit this provider's Client ID, secret, and redirect URI. They hide again after a minute."
+          description="Confirm your account password to view and edit saved credentials. They hide again after a minute."
           confirmLabel="Show credentials"
           onRevealed={(value) => {
             setRevealedSecret(value)

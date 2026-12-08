@@ -30,6 +30,11 @@ export type FieldDef = {
   options?: { value: string; label: string }[]
   /** Spans both columns of the card grid. */
   wide?: boolean
+  /**
+   * Part of the password-gated block when the card uses `lockCredentials`.
+   * The block only locks after at least one of these is already saved.
+   */
+  credential?: boolean
 }
 
 export type CardDef = {
@@ -289,8 +294,8 @@ export const SECTIONS: SectionDef[] = [
         lockCredentials: true,
         fields: [
           { key: 'google_login_enabled', label: 'Enable "Continue with Google"', kind: 'switch', wide: true },
-          { key: 'google_client_id', label: 'Client ID', kind: 'text', max: 255, wide: true, placeholder: '1234-abc.apps.googleusercontent.com' },
-          { key: 'google_client_secret', label: 'Client secret', kind: 'secret', wide: true },
+          { key: 'google_client_id', label: 'Client ID', kind: 'text', max: 255, wide: true, placeholder: '1234-abc.apps.googleusercontent.com', credential: true },
+          { key: 'google_client_secret', label: 'Client secret', kind: 'secret', wide: true, credential: true },
           {
             key: 'google_redirect_uri',
             label: 'Redirect URI',
@@ -298,6 +303,7 @@ export const SECTIONS: SectionDef[] = [
             wide: true,
             placeholder: 'https://your-domain.com/auth/google/callback',
             description: 'Must match Google Cloud exactly. Leave blank to use /auth/google/callback on this site.',
+            credential: true,
           },
         ],
       },
@@ -309,8 +315,8 @@ export const SECTIONS: SectionDef[] = [
         lockCredentials: true,
         fields: [
           { key: 'facebook_login_enabled', label: 'Enable "Continue with Facebook"', kind: 'switch', wide: true },
-          { key: 'facebook_client_id', label: 'App ID', kind: 'text', max: 255, wide: true, placeholder: '123456789012345' },
-          { key: 'facebook_client_secret', label: 'App secret', kind: 'secret', wide: true },
+          { key: 'facebook_client_id', label: 'App ID', kind: 'text', max: 255, wide: true, placeholder: '123456789012345', credential: true },
+          { key: 'facebook_client_secret', label: 'App secret', kind: 'secret', wide: true, credential: true },
           {
             key: 'facebook_redirect_uri',
             label: 'Redirect URI',
@@ -318,6 +324,7 @@ export const SECTIONS: SectionDef[] = [
             wide: true,
             placeholder: 'https://your-domain.com/auth/facebook/callback',
             description: 'Must match Meta exactly. Leave blank to use /auth/facebook/callback on this site.',
+            credential: true,
           },
         ],
       },
@@ -329,8 +336,8 @@ export const SECTIONS: SectionDef[] = [
         lockCredentials: true,
         fields: [
           { key: 'twitter_login_enabled', label: 'Enable "Continue with X"', kind: 'switch', wide: true },
-          { key: 'twitter_client_id', label: 'Client ID', kind: 'text', max: 255, wide: true, placeholder: 'Your X OAuth 2.0 Client ID' },
-          { key: 'twitter_client_secret', label: 'Client secret', kind: 'secret', wide: true },
+          { key: 'twitter_client_id', label: 'Client ID', kind: 'text', max: 255, wide: true, placeholder: 'Your X OAuth 2.0 Client ID', credential: true },
+          { key: 'twitter_client_secret', label: 'Client secret', kind: 'secret', wide: true, credential: true },
           {
             key: 'twitter_redirect_uri',
             label: 'Redirect URI',
@@ -338,6 +345,7 @@ export const SECTIONS: SectionDef[] = [
             wide: true,
             placeholder: 'https://your-domain.com/auth/twitter/callback',
             description: 'Must match the X app exactly. Leave blank to use /auth/twitter/callback on this site.',
+            credential: true,
           },
         ],
       },
@@ -353,6 +361,7 @@ export const SECTIONS: SectionDef[] = [
       {
         title: 'SMTP server',
         description: 'Pick a provider preset, enter the mailbox username and password (or app password), then save and send a test.',
+        lockCredentials: true,
         fields: [
           {
             key: 'mail_mailer',
@@ -373,10 +382,10 @@ export const SECTIONS: SectionDef[] = [
               { value: 'none', label: 'None' },
             ],
           },
-          { key: 'mail_host', label: 'Host', kind: 'text', max: 255, placeholder: 'smtp.gmail.com' },
-          { key: 'mail_port', label: 'Port', kind: 'number', min: 1, max: 65535, integer: true },
-          { key: 'mail_username', label: 'Username', kind: 'text', max: 255, placeholder: 'you@gmail.com' },
-          { key: 'mail_password', label: 'Password / app password', kind: 'secret' },
+          { key: 'mail_host', label: 'Host', kind: 'text', max: 255, placeholder: 'smtp.gmail.com', credential: true },
+          { key: 'mail_port', label: 'Port', kind: 'number', min: 1, max: 65535, integer: true, credential: true },
+          { key: 'mail_username', label: 'Username', kind: 'text', max: 255, placeholder: 'you@gmail.com', credential: true },
+          { key: 'mail_password', label: 'Password / app password', kind: 'secret', credential: true },
           { key: 'mail_from_address', label: 'From address', kind: 'email', placeholder: 'no-reply@mangrove-collection.com' },
           { key: 'mail_from_name', label: 'From name', kind: 'text', max: 100 },
         ],
@@ -392,6 +401,7 @@ export const SECTIONS: SectionDef[] = [
     cards: [
       {
         title: 'Gateway',
+        lockCredentials: true,
         fields: [
           { key: 'sms_enabled', label: 'Send order SMS', kind: 'switch', wide: true },
           {
@@ -403,9 +413,9 @@ export const SECTIONS: SectionDef[] = [
               { value: 'log', label: "Don't send (write to log)" },
             ],
           },
-          { key: 'sms_sender_id', label: 'Sender ID', kind: 'text', max: 20 },
-          { key: 'sms_api_url', label: 'API URL', kind: 'url', wide: true },
-          { key: 'sms_api_key', label: 'API key', kind: 'secret', wide: true },
+          { key: 'sms_sender_id', label: 'Sender ID', kind: 'text', max: 20, credential: true },
+          { key: 'sms_api_url', label: 'API URL', kind: 'url', wide: true, credential: true },
+          { key: 'sms_api_key', label: 'API key', kind: 'secret', wide: true, credential: true },
         ],
       },
       {
