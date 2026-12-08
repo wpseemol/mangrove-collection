@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 
+import { CopyableText } from '@/components/copyable-text'
 import { PageHeader } from '@/components/layout/page-header'
 import { WalletMark } from '@/components/payments/wallet-mark'
 import { StatusBadge } from '@/components/status-badge'
@@ -224,7 +225,7 @@ function ItemsCard({ order }: { order: Order }) {
         <div>
           <p className="mb-1 font-medium">Deliver to</p>
           <p>{address.name}</p>
-          <p className="text-muted-foreground">{address.phone}</p>
+          <CopyableText value={address.phone} label="Copy phone number" className="text-muted-foreground" />
           <p className="mt-1 text-muted-foreground">
             {[address.full_address, address.landmark, address.zone, address.city, address.region].filter(Boolean).join(', ')}
           </p>
@@ -413,13 +414,19 @@ function CustomerCard({ order }: { order: Order }) {
         <p className="flex items-center gap-2 font-medium">
           <UserRound className="size-4 text-muted-foreground" /> {order.customer.name}
         </p>
-        <a href={`tel:${order.customer.phone}`} className="flex items-center gap-2 hover:text-primary">
-          <Phone className="size-4 text-muted-foreground" /> {order.customer.phone}
-        </a>
+        <CopyableText
+          value={order.customer.phone}
+          label="Copy phone number"
+          icon={<Phone className="size-4 shrink-0 text-muted-foreground" />}
+          className="w-full"
+        />
         {order.customer.email && (
-          <a href={`mailto:${order.customer.email}`} className="flex items-center gap-2 break-all hover:text-primary">
-            <Mail className="size-4 text-muted-foreground" /> {order.customer.email}
-          </a>
+          <CopyableText
+            value={order.customer.email}
+            label="Copy email"
+            icon={<Mail className="size-4 shrink-0 text-muted-foreground" />}
+            className="w-full"
+          />
         )}
         <p className="pt-1 text-xs text-muted-foreground">{order.user ? `Has an account (${order.user.email})` : 'Guest checkout'}</p>
         <a

@@ -18,6 +18,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 
+import { CopyableText } from '@/components/copyable-text'
 import { PageHeader } from '@/components/layout/page-header'
 import { StatusBadge } from '@/components/status-badge'
 import {
@@ -333,9 +334,12 @@ export function OrdersPage() {
                     </TableCell>
                     <TableCell>
                       <p className="text-sm">{order.customer.name}</p>
-                      <a href={`tel:${order.customer.phone}`} onClick={(e) => e.stopPropagation()} className="text-xs text-muted-foreground hover:text-primary">
-                        {order.customer.phone}
-                      </a>
+                      <CopyableText
+                        value={order.customer.phone}
+                        label="Copy phone number"
+                        stopPropagation
+                        className="text-xs text-muted-foreground"
+                      />
                     </TableCell>
                     <TableCell className="hidden md:table-cell">
                       <Badge variant="outline" className={cn('border-0 ring-1 ring-inset', PAYMENT_STATUS_TONE[order.payment_status])}>

@@ -14,9 +14,9 @@
     ]));
 
     $contacts = array_values(array_filter([
-        filled($settings['contact_phone'] ?? null) ? ['icon' => 'phone', 'value' => $settings['contact_phone'], 'href' => 'tel:'.$settings['contact_phone']] : null,
-        filled($settings['contact_email'] ?? null) ? ['icon' => 'mail', 'value' => $settings['contact_email'], 'href' => 'mailto:'.$settings['contact_email']] : null,
-        filled($settings['contact_address'] ?? null) ? ['icon' => 'map-pin', 'value' => $settings['contact_address'], 'href' => null] : null,
+        filled($settings['contact_phone'] ?? null) ? ['type' => 'phone', 'icon' => 'phone', 'value' => $settings['contact_phone']] : null,
+        filled($settings['contact_email'] ?? null) ? ['type' => 'email', 'icon' => 'mail', 'value' => $settings['contact_email']] : null,
+        filled($settings['contact_address'] ?? null) ? ['type' => 'address', 'icon' => 'map-pin', 'value' => $settings['contact_address']] : null,
     ]));
 
     $columns = [
@@ -60,8 +60,91 @@
                     @foreach ($contacts as $contact)
                         <li class="flex items-start gap-2.5">
                             <x-dynamic-component :component="'lucide-'.$contact['icon']" class="mt-0.5 size-4 shrink-0 text-brand" />
-                            @if ($contact['href'])
-                                <a href="{{ $contact['href'] }}" class="hover:text-white">{{ $contact['value'] }}</a>
+                            @if ($contact['type'] === 'phone')
+                                <button
+                                    type="button"
+                                    class="text-left hover:text-white"
+                                    title="Copy phone number"
+                                    aria-label="Copy phone number"
+                                    x-data="{
+                                        copied: false,
+                                        timer: null,
+                                        async copy() {
+                                            try {
+                                                await navigator.clipboard.writeText(@js($contact['value']))
+                                                this.copied = true
+                                                clearTimeout(this.timer)
+                                                this.timer = setTimeout(() => (this.copied = false), 1800)
+                                            } catch {
+                                                window.toast?.error(`Couldn't copy. Please copy it manually.`)
+                                            }
+                                        },
+                                    }"
+                                    x-on:click="copy()"
+                                >
+                                    <span x-show="!copied">{{ $contact['value'] }}</span>
+                                    <span x-show="copied" x-cloak class="text-brand">Copied!</span>
+                                </button>
+                            @elseif ($contact['type'] === 'email')
+                                <div
+                                    class="relative"
+                                    x-data="{
+                                        open: false,
+                                        copied: false,
+                                        timer: null,
+                                        async copy() {
+                                            try {
+                                                await navigator.clipboard.writeText(@js($contact['value']))
+                                                this.copied = true
+                                                this.open = false
+                                                clearTimeout(this.timer)
+                                                this.timer = setTimeout(() => (this.copied = false), 1800)
+                                            } catch {
+                                                window.toast?.error(`Couldn't copy. Please copy it manually.`)
+                                            }
+                                        },
+                                    }"
+                                >
+                                    <button
+                                        type="button"
+                                        class="text-left hover:text-white"
+                                        title="Email options"
+                                        aria-label="Email options"
+                                        aria-haspopup="menu"
+                                        x-bind:aria-expanded="open.toString()"
+                                        x-on:click="open = !open"
+                                    >
+                                        <span x-show="!copied">{{ $contact['value'] }}</span>
+                                        <span x-show="copied" x-cloak class="text-brand">Copied!</span>
+                                    </button>
+                                    <div
+                                        x-show="open"
+                                        x-cloak
+                                        x-on:click.outside="open = false"
+                                        x-on:keydown.escape.window="open = false"
+                                        role="menu"
+                                        class="absolute bottom-full left-0 z-20 mb-2 min-w-44 overflow-hidden rounded-lg border border-white/15 bg-forest shadow-lg shadow-black/30"
+                                    >
+                                        <a
+                                            href="mailto:{{ $contact['value'] }}"
+                                            role="menuitem"
+                                            class="flex items-center gap-2 px-3 py-2 text-sm text-white/85 transition-colors hover:bg-white/10 hover:text-white"
+                                            x-on:click="open = false"
+                                        >
+                                            <x-lucide-mail class="size-3.5 shrink-0 text-brand" />
+                                            Open email
+                                        </a>
+                                        <button
+                                            type="button"
+                                            role="menuitem"
+                                            class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-white/85 transition-colors hover:bg-white/10 hover:text-white"
+                                            x-on:click="copy()"
+                                        >
+                                            <x-lucide-copy class="size-3.5 shrink-0 text-brand" />
+                                            Copy email
+                                        </button>
+                                    </div>
+                                </div>
                             @else
                                 <span>{{ $contact['value'] }}</span>
                             @endif
