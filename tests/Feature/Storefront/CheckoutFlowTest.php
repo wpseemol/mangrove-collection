@@ -20,6 +20,7 @@ use App\Services\CheckoutService;
 use App\Services\SettingsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -272,6 +273,22 @@ class CheckoutFlowTest extends TestCase
         $this->assertSame('500.00', $order->subtotal);
         $this->assertSame('580.00', $order->total);
         $this->assertSame('250.00', $order->items()->value('unit_price'));
+    }
+
+    public function test_checkout_quote_includes_product_delivery_extras_when_throttled(): void
+    {
+        $this->variant->product->update(['shipping_cost' => 20]);
+        app(CartService::class)->add($this->variant->id, 2);
+
+        // Exhaust the soft quote limiter; display must still include product extras (80 + 40).
+        $key = 'checkout-quote:'.request()->ip();
+        foreach (range(1, 60) as $attempt) {
+            RateLimiter::hit($key, 60);
+        }
+
+        Livewire::test(Checkout::class)
+            ->assertSee('120.00 ৳')
+            ->assertSee('620.00 ৳');
     }
 
     public function test_checkout_applies_and_clears_a_coupon(): void

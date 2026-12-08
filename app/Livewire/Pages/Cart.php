@@ -198,6 +198,10 @@ class Cart extends Component
      */
     protected function estimate(CartService $cart): array
     {
+        // Keep session line prices in sync with the catalog before quoting or rendering lines.
+        $cart->refresh();
+        $this->syncQuantities($cart);
+
         if (! $cart->hasSelectedItems()) {
             return ['subtotal' => 0.0, 'shipping' => 0.0, 'free_shipping' => false];
         }

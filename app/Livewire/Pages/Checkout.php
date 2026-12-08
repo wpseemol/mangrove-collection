@@ -204,18 +204,12 @@ class Checkout extends Component
         $cart = app(CartService::class);
         $key = 'checkout-quote:'.(auth()->id() ?: request()->ip());
 
-        if ($cart->isEmpty() || ! $cart->hasSelectedItems() || RateLimiter::tooManyAttempts($key, 60)) {
-            return $this->estimate($cart);
+        // Soft throttle only — always price from the catalog so product delivery extras stay correct.
+        if (! $cart->isEmpty() && $cart->hasSelectedItems() && ! RateLimiter::tooManyAttempts($key, 60)) {
+            RateLimiter::hit($key, 60);
         }
 
-        RateLimiter::hit($key, 60);
-        $quote = app(OrderService::class)->quote($cart->checkoutItems());
-
-        return [
-            'subtotal' => (float) $quote['subtotal'],
-            'free_shipping' => (bool) $quote['free_shipping'],
-            'shipping' => array_column($quote['shipping'], 'cost', 'id'),
-        ];
+        return $this->estimate($cart);
     }
 
     public function updatedPayment(): void
@@ -342,20 +336,26 @@ class Checkout extends Component
     }
 
     /**
-     * Fallback when the quote limit is hit: cart prices and each method's base rate.
+     * Catalog subtotal and delivery (method rate + product extras), same math as placing the order.
      *
      * @return array{subtotal: float, free_shipping: bool, shipping: array<int, float>}
      */
     protected function estimate(CartService $cart): array
     {
-        $subtotal = round($cart->selectedSubtotal(), 2);
-        $threshold = Site::setting('free_shipping_threshold');
-        $free = $threshold !== null && $threshold > 0 && $subtotal >= $threshold;
+        if ($cart->isEmpty() || ! $cart->hasSelectedItems()) {
+            return [
+                'subtotal' => 0.0,
+                'free_shipping' => false,
+                'shipping' => collect($this->shippingMethods)->mapWithKeys(fn (array $method) => [$method['id'] => (float) $method['price']])->all(),
+            ];
+        }
+
+        $quote = app(OrderService::class)->quote($cart->checkoutItems());
 
         return [
-            'subtotal' => $subtotal,
-            'free_shipping' => $free,
-            'shipping' => collect($this->shippingMethods)->mapWithKeys(fn (array $method) => [$method['id'] => $free ? 0.0 : (float) $method['price']])->all(),
+            'subtotal' => (float) $quote['subtotal'],
+            'free_shipping' => (bool) $quote['free_shipping'],
+            'shipping' => array_column($quote['shipping'], 'cost', 'id'),
         ];
     }
 
