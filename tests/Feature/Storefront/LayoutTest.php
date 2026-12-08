@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Storefront;
 
+use App\Livewire\CartManager;
 use App\Livewire\NewsletterSignup;
 use App\Livewire\SearchBox;
 use App\Models\Category;
@@ -79,7 +80,9 @@ class LayoutTest extends TestCase
             ->assertSee('My account')
             ->assertSee('3 items')
             ->assertSee('750.00', false)
-            ->assertSee('x-on:cart-updated.window', false);
+            ->assertSee('x-on:cart-updated.window', false)
+            ->assertSee("Livewire.dispatch('cart-open')", false)
+            ->assertSeeLivewire(CartManager::class);
     }
 
     public function test_staff_see_the_dashboard_instead_of_the_customer_account(): void

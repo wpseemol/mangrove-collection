@@ -3,6 +3,7 @@
 namespace Tests\Feature\Storefront;
 
 use App\Enums\PaymentStatus;
+use App\Livewire\CartManager;
 use App\Livewire\OrderPaymentPanel;
 use App\Livewire\Pages\Account\OrderDetail;
 use App\Livewire\Pages\Cart;
@@ -54,6 +55,27 @@ class CheckoutFlowTest extends TestCase
             ->set("quantities.{$this->variant->id}", 4)
             ->assertDispatched('cart-updated', count: 4, subtotal: '1,000.00 ৳')
             ->assertSee('You have 4 items in your cart.')
+            ->call('remove', $this->variant->id)
+            ->assertDispatched('cart-updated', count: 0)
+            ->assertSee('Your cart is empty');
+
+        $this->assertTrue($cart->isEmpty());
+    }
+
+    public function test_cart_drawer_opens_lists_items_and_updates_quantities(): void
+    {
+        $cart = app(CartService::class);
+        $cart->add($this->variant->id, 2);
+
+        Livewire::test(CartManager::class)
+            ->assertSet('open', false)
+            ->dispatch('cart-open')
+            ->assertSet('open', true)
+            ->assertSee('Your cart')
+            ->assertSee('Sundarbans Honey')
+            ->assertSee('View all categories')
+            ->set("quantities.{$this->variant->id}", 4)
+            ->assertDispatched('cart-updated', count: 4, subtotal: '1,000.00 ৳')
             ->call('remove', $this->variant->id)
             ->assertDispatched('cart-updated', count: 0)
             ->assertSee('Your cart is empty');

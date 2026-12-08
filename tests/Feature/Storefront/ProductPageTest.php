@@ -102,6 +102,9 @@ class ProductPageTest extends TestCase
 
         Livewire::test(CartManager::class)
             ->dispatch('cart-add', variantId: $variant->id, quantity: 2, slug: $this->product->slug)
+            ->assertSet('open', true)
+            ->assertSee('Your cart')
+            ->assertSee('Large')
             ->assertDispatched('cart-updated', count: 2)
             ->assertDispatched('toast');
 
@@ -109,6 +112,7 @@ class ProductPageTest extends TestCase
 
         Livewire::test(CartManager::class)
             ->dispatch('cart-add', variantId: $variant->id, quantity: 1, buyNow: true, slug: $this->product->slug)
+            ->assertSet('open', false)
             ->assertRedirect(route('checkout'));
     }
 

@@ -99,11 +99,6 @@ class CartManager extends Component
         $this->cartUpdated($cart);
     }
 
-    public function close(): void
-    {
-        $this->open = false;
-    }
-
     protected function refreshCart(CartService $cart): void
     {
         $removed = $cart->refresh();

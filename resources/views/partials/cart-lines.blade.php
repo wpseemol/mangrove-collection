@@ -10,7 +10,7 @@
     $compact = $compact ?? false;
 @endphp
 
-<ul @class(['divide-y', $compact ? '' : ''])>
+<ul class="divide-y">
     @foreach ($items as $item)
         <li
             wire:key="cart-item-{{ $item['variant_id'] }}"
