@@ -67,14 +67,16 @@ class LayoutTest extends TestCase
         $product = Product::factory()->withVariant(250)->create();
         $customer = User::factory()->create(['name' => 'Rahim Uddin']);
 
-        $this->actingAs($customer)
+        $response = $this->actingAs($customer)
             ->withSession([CartService::SESSION_KEY => [
                 $product->variants->first()->id => [
                     'variant_id' => $product->variants->first()->id, 'product_id' => $product->id, 'slug' => $product->slug,
                     'name' => $product->name, 'variant_title' => null, 'image' => null, 'price' => 250.0, 'stock' => 10, 'quantity' => 3,
                 ],
             ]])
-            ->get('/')
+            ->get('/');
+
+        $response
             ->assertOk()
             ->assertSee('Hi, Rahim')
             ->assertSee('My account')
@@ -82,7 +84,14 @@ class LayoutTest extends TestCase
             ->assertSee('750.00', false)
             ->assertSee('x-on:cart-updated.window', false)
             ->assertSee("Livewire.dispatch('cart-open')", false)
+            ->assertSee('aria-label="Open cart"', false)
             ->assertSeeLivewire(CartManager::class);
+
+        // Header cart must be a button that opens the drawer — not an <a href="/cart"> like Sign in / Orders.
+        $this->assertMatchesRegularExpression(
+            '/<button[^>]*x-on:click\.prevent="Livewire\.dispatch\(\'cart-open\'\)"[^>]*aria-label="Open cart"/s',
+            $response->getContent(),
+        );
     }
 
     public function test_staff_see_the_dashboard_instead_of_the_customer_account(): void
