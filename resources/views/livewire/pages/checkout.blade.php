@@ -200,54 +200,97 @@
                             </p>
                         @endif
                     </div>
-                    {{-- ~3 lines visible; scroll without a visible scrollbar. --}}
-                    <ul class="no-scrollbar max-h-[23rem] space-y-4 overflow-y-auto overscroll-contain pt-2">
-                        @foreach ($items as $item)
-                            @php
-                                $lineTotal = round((float) $item['price'] * (int) $item['quantity'], 2);
-                            @endphp
-                            <li wire:key="summary-{{ $item['variant_id'] }}" class="space-y-2 border-b border-border/60 pb-4 last:border-0 last:pb-0">
-                                <div class="flex gap-3">
-                                    <div class="relative size-14 shrink-0 overflow-hidden rounded-lg border bg-muted">
-                                        <x-remote-image :src="$item['image']" :alt="$item['name']" sizes="56px" />
+                    {{-- ~3 lines visible; hint icon when more products sit below. --}}
+                    <div
+                        class="relative"
+                        x-data="{
+                            canScrollDown: false,
+                            sync() {
+                                const el = this.$refs.list
+                                if (! el) {
+                                    this.canScrollDown = false
+                                    return
+                                }
+                                this.canScrollDown = el.scrollHeight - el.scrollTop - el.clientHeight > 8
+                            },
+                            init() {
+                                this.$nextTick(() => this.sync())
+                                const el = this.$refs.list
+                                if (! el) {
+                                    return
+                                }
+                                new ResizeObserver(() => this.sync()).observe(el)
+                                new MutationObserver(() => this.$nextTick(() => this.sync())).observe(el, { childList: true, subtree: true })
+                            },
+                        }"
+                    >
+                        <ul
+                            x-ref="list"
+                            class="no-scrollbar max-h-[23rem] space-y-4 overflow-y-auto overscroll-contain pt-2"
+                            x-on:scroll.passive="sync()"
+                        >
+                            @foreach ($items as $item)
+                                @php
+                                    $lineTotal = round((float) $item['price'] * (int) $item['quantity'], 2);
+                                @endphp
+                                <li wire:key="summary-{{ $item['variant_id'] }}" class="space-y-2 border-b border-border/60 pb-4 last:border-0 last:pb-0">
+                                    <div class="flex gap-3">
+                                        <div class="relative size-14 shrink-0 overflow-hidden rounded-lg border bg-muted">
+                                            <x-remote-image :src="$item['image']" :alt="$item['name']" sizes="56px" />
+                                        </div>
+                                        <div class="min-w-0 flex-1">
+                                            <p class="font-bangla line-clamp-2 text-sm text-foreground">{{ $item['name'] }}</p>
+                                            @if ($item['variant_title'])
+                                                <p class="text-xs text-muted-foreground">{{ $item['variant_title'] }}</p>
+                                            @endif
+                                            <p class="mt-0.5 text-xs text-muted-foreground">{{ Site::price($item['price']) }} each</p>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            wire:click="removeItem({{ $item['variant_id'] }})"
+                                            class="text-muted-foreground hover:text-destructive"
+                                            aria-label="Remove {{ $item['name'] }}"
+                                        >
+                                            <x-lucide-x class="size-4" />
+                                        </button>
                                     </div>
-                                    <div class="min-w-0 flex-1">
-                                        <p class="font-bangla line-clamp-2 text-sm text-foreground">{{ $item['name'] }}</p>
-                                        @if ($item['variant_title'])
-                                            <p class="text-xs text-muted-foreground">{{ $item['variant_title'] }}</p>
-                                        @endif
-                                        <p class="mt-0.5 text-xs text-muted-foreground">{{ Site::price($item['price']) }} each</p>
-                                    </div>
-                                    <button
-                                        type="button"
-                                        wire:click="removeItem({{ $item['variant_id'] }})"
-                                        class="text-muted-foreground hover:text-destructive"
-                                        aria-label="Remove {{ $item['name'] }}"
-                                    >
-                                        <x-lucide-x class="size-4" />
-                                    </button>
-                                </div>
-                                <div class="flex items-center justify-between gap-3">
-                                    <x-quantity-input
-                                        size="sm"
-                                        :max="$item['stock'] ?? 100"
-                                        wire:model.live.debounce.300ms="quantities.{{ $item['variant_id'] }}"
-                                    />
-                                    <span
-                                        data-price-amount="{{ $lineTotal }}"
-                                        class="text-sm font-medium whitespace-nowrap text-foreground"
-                                    >
+                                    <div class="flex items-center justify-between gap-3">
+                                        <x-quantity-input
+                                            size="sm"
+                                            :max="$item['stock'] ?? 100"
+                                            wire:model.live.debounce.300ms="quantities.{{ $item['variant_id'] }}"
+                                        />
                                         <span
-                                            wire:ignore
-                                            class="tabular-nums"
-                                            x-data="priceCounter({{ $lineTotal }}, @js($currency))"
-                                            x-text="display"
-                                        >{{ Site::price($lineTotal) }}</span>
-                                    </span>
-                                </div>
-                            </li>
-                        @endforeach
-                    </ul>
+                                            data-price-amount="{{ $lineTotal }}"
+                                            class="text-sm font-medium whitespace-nowrap text-foreground"
+                                        >
+                                            <span
+                                                wire:ignore
+                                                class="tabular-nums"
+                                                x-data="priceCounter({{ $lineTotal }}, @js($currency))"
+                                                x-text="display"
+                                            >{{ Site::price($lineTotal) }}</span>
+                                        </span>
+                                    </div>
+                                </li>
+                            @endforeach
+                        </ul>
+                        <div
+                            x-show="canScrollDown"
+                            x-cloak
+                            x-transition.opacity.duration.200ms
+                            class="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center bg-gradient-to-t from-card via-card/90 to-transparent pt-10 pb-1"
+                        >
+                            <button
+                                type="button"
+                                class="pointer-events-auto flex size-7 items-center justify-center rounded-full border bg-card text-muted-foreground shadow-sm transition-colors hover:bg-muted hover:text-foreground"
+                                aria-label="Scroll to more products"
+                                x-on:click="$refs.list.scrollBy({ top: Math.max(120, $refs.list.clientHeight * 0.7), behavior: 'smooth' })"
+                            >
+                                <x-lucide-chevron-down class="size-4 motion-safe:animate-bounce" />
+                            </button>
+                        </div>
+                    </div>
 
                     <div class="flex gap-2">
                         <x-ui.input
