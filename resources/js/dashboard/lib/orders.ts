@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 
 import { api } from '@/lib/api'
+import { DASHBOARD_BASENAME } from '@/lib/config'
 import { ordersQueryKey, paymentsQueryKey } from '@/lib/queries'
 import { TONES } from '@/lib/tones'
 import type { Order, OrderStatus, PaymentMethod, PaymentStatus } from '@/lib/types'
@@ -112,7 +113,8 @@ export type PrintKind = 'invoice' | 'delivery'
 
 /** Opens the printable invoices or delivery sheet in a new tab, which prints itself once loaded. */
 export function openPrint(ids: number[], kind: PrintKind) {
-  window.open(`/orders/print?type=${kind}&ids=${ids.join(',')}`, '_blank', 'noopener')
+  const params = new URLSearchParams({ type: kind, ids: ids.join(',') })
+  window.open(`${DASHBOARD_BASENAME}/orders/print?${params}`, '_blank', 'noopener')
 }
 
 export type StaffOrderInput = {
