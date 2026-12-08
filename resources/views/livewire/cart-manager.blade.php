@@ -1,5 +1,8 @@
 @php
     use App\Support\Site;
+
+    $lineCount = count($items);
+    $allSelected = $lineCount > 0 && $selectedLineCount === $lineCount;
 @endphp
 
 <div
@@ -13,19 +16,33 @@
                 <p class="text-sm text-muted-foreground">
                     @if ($count > 0)
                         {{ $count }} item{{ $count === 1 ? '' : 's' }}
+                        @if ($lineCount > 1)
+                            · {{ $selectedLineCount }} selected
+                        @endif
                     @else
                         No items yet
                     @endif
                 </p>
             </div>
             @if ($items)
-                <button
-                    type="button"
-                    wire:click="clear"
-                    class="text-xs font-medium text-muted-foreground hover:text-destructive"
-                >
-                    Clear
-                </button>
+                <div class="flex flex-col items-end gap-1">
+                    @if ($lineCount > 1)
+                        <button
+                            type="button"
+                            wire:click="{{ $allSelected ? 'deselectAll' : 'selectAll' }}"
+                            class="text-xs font-medium text-primary hover:underline"
+                        >
+                            {{ $allSelected ? 'Deselect all' : 'Select all' }}
+                        </button>
+                    @endif
+                    <button
+                        type="button"
+                        wire:click="clear"
+                        class="text-xs font-medium text-muted-foreground hover:text-destructive"
+                    >
+                        Clear
+                    </button>
+                </div>
             @endif
         </div>
 
@@ -49,14 +66,19 @@
                     </x-ui.button>
                 </div>
             @else
-                @include('partials.cart-lines', ['items' => $items, 'compact' => true])
+                @include('partials.cart-lines', ['items' => $items, 'selectedIds' => $selectedIds, 'compact' => true])
             @endif
         </div>
 
         <div class="mt-auto space-y-3 border-t bg-popover p-4">
-            @if ($items)
+            @if ($items && $hasSelected)
                 <div class="flex items-center justify-between text-sm">
-                    <span class="text-muted-foreground">Subtotal</span>
+                    <span class="text-muted-foreground">
+                        Subtotal
+                        @if ($lineCount > 1)
+                            <span class="text-xs">({{ $selectedCount }} item{{ $selectedCount === 1 ? '' : 's' }})</span>
+                        @endif
+                    </span>
                     <span class="font-semibold text-foreground">{{ Site::price($subtotal) }}</span>
                 </div>
                 <x-ui.button
@@ -68,6 +90,20 @@
                 >
                     Proceed to checkout <x-lucide-arrow-right />
                 </x-ui.button>
+                <x-ui.button
+                    variant="outline"
+                    class="w-full"
+                    :href="route('cart')"
+                    wire:navigate
+                    x-on:click="open = false"
+                >
+                    View cart
+                </x-ui.button>
+            @elseif ($items)
+                <p class="flex items-center justify-center gap-2 text-sm text-muted-foreground">
+                    <x-lucide-circle-check class="size-4 text-primary" />
+                    Select items to see the order summary
+                </p>
                 <x-ui.button
                     variant="outline"
                     class="w-full"

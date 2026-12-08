@@ -57,6 +57,13 @@ class Checkout extends Component
             $this->dispatch('cart-updated', count: $cart->count(), subtotal: Site::price($cart->subtotal()));
         }
 
+        if (! $cart->isEmpty() && ! $cart->hasSelectedItems()) {
+            $this->dispatch('toast', type: 'error', message: 'Select at least one item to checkout.');
+            $this->redirectRoute('cart', navigate: true);
+
+            return;
+        }
+
         if ($user = auth()->user()) {
             $this->address = [...$this->address, 'name' => (string) $user->name, 'email' => (string) $user->email, 'phone' => (string) $user->phone];
         }
@@ -114,7 +121,7 @@ class Checkout extends Component
         $cart = app(CartService::class);
         $key = 'checkout-quote:'.(auth()->id() ?: request()->ip());
 
-        if ($cart->isEmpty() || RateLimiter::tooManyAttempts($key, 60)) {
+        if ($cart->isEmpty() || ! $cart->hasSelectedItems() || RateLimiter::tooManyAttempts($key, 60)) {
             return $this->estimate($cart);
         }
 
@@ -136,7 +143,12 @@ class Checkout extends Component
 
     public function placeOrder(CartService $cart, CheckoutService $checkout): void
     {
-        if ($cart->isEmpty()) {
+        if ($cart->isEmpty() || ! $cart->hasSelectedItems()) {
+            if (! $cart->isEmpty()) {
+                $this->dispatch('toast', type: 'error', message: 'Select at least one item to checkout.');
+                $this->redirectRoute('cart', navigate: true);
+            }
+
             return;
         }
 
@@ -194,9 +206,9 @@ class Checkout extends Component
         }
 
         session()->put(self::LAST_ORDER_KEY, ['id' => $order->id, 'order_number' => $order->order_number]);
-        $cart->clear();
+        $cart->removeSelected();
 
-        $this->dispatch('cart-updated', count: 0, subtotal: Site::price(0));
+        $this->dispatch('cart-updated', count: $cart->count(), subtotal: Site::price($cart->subtotal()));
         $this->redirectRoute('order-success', ['number' => $order->order_number], navigate: true);
     }
 
@@ -238,7 +250,7 @@ class Checkout extends Component
      */
     protected function estimate(CartService $cart): array
     {
-        $subtotal = round($cart->subtotal(), 2);
+        $subtotal = round($cart->selectedSubtotal(), 2);
         $threshold = Site::setting('free_shipping_threshold');
         $free = $threshold !== null && $threshold > 0 && $subtotal >= $threshold;
 
@@ -266,7 +278,7 @@ class Checkout extends Component
         }
 
         return view('livewire.pages.checkout', [
-            'items' => $cart->items(),
+            'items' => $cart->selectedItems(),
             'signedIn' => auth()->check(),
             'addresses' => $this->savedAddresses,
             'shippingMethods' => $this->shippingMethods,

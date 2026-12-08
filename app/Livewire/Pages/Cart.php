@@ -38,6 +38,21 @@ class Cart extends Component
         $this->cartUpdated($cart);
     }
 
+    public function toggleSelected(int $variantId, CartService $cart): void
+    {
+        $cart->toggleSelected($variantId);
+    }
+
+    public function selectAll(CartService $cart): void
+    {
+        $cart->selectAll();
+    }
+
+    public function deselectAll(CartService $cart): void
+    {
+        $cart->deselectAll();
+    }
+
     public function remove(int $variantId, CartService $cart): void
     {
         $cart->remove($variantId);
@@ -67,11 +82,17 @@ class Cart extends Component
     public function render(): View
     {
         $cart = app(CartService::class);
+        $selectedIds = $cart->selectedIds();
+        $selectedSubtotal = $cart->selectedSubtotal();
 
         return view('livewire.pages.cart', [
             'items' => $cart->items(),
             'count' => $cart->count(),
-            'subtotal' => $cart->subtotal(),
+            'selectedIds' => $selectedIds,
+            'selectedCount' => $cart->selectedCount(),
+            'selectedLineCount' => count($selectedIds),
+            'hasSelected' => $cart->hasSelectedItems(),
+            'subtotal' => $selectedSubtotal,
             'threshold' => Site::setting('free_shipping_threshold'),
         ])->layout('layouts::app', [
             'seo' => Seo::make('Your cart', 'Review the products in your Mangrove Collection cart and continue to checkout.')

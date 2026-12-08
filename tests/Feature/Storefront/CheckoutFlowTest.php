@@ -83,6 +83,61 @@ class CheckoutFlowTest extends TestCase
         $this->assertTrue($cart->isEmpty());
     }
 
+    public function test_cart_selection_updates_subtotal_and_blocks_empty_checkout(): void
+    {
+        $other = Product::factory()->withVariant(100, 5)->create(['name' => 'Golda Prawn'])->variants->first();
+        $cart = app(CartService::class);
+        $cart->add($this->variant->id);
+        $cart->add($other->id);
+
+        Livewire::test(Cart::class)
+            ->assertSee('2 of 2 selected')
+            ->assertSee('Deselect all')
+            ->call('toggleSelected', $other->id)
+            ->assertSee('1 of 2 selected')
+            ->assertSee('250.00')
+            ->assertDontSee('Select items to checkout')
+            ->call('deselectAll')
+            ->assertSee('Select items to checkout')
+            ->assertSee('0 of 2 selected');
+
+        $this->assertFalse($cart->hasSelectedItems());
+    }
+
+    public function test_checkout_orders_only_selected_items_and_keeps_the_rest(): void
+    {
+        $kept = Product::factory()->withVariant(100, 5)->create(['name' => 'Golda Prawn'])->variants->first();
+        $cart = app(CartService::class);
+        $cart->add($this->variant->id, 2);
+        $cart->add($kept->id);
+        $cart->toggleSelected($kept->id);
+
+        $this->get('/checkout')
+            ->assertOk()
+            ->assertSee('580.00 ৳');
+
+        Livewire::test(Checkout::class)
+            ->assertSee('Sundarbans Honey')
+            ->assertDontSee('Golda Prawn')
+            ->set('address.name', 'Rahim Uddin')
+            ->set('address.phone', '01700000000')
+            ->set('address.full_address', 'House 1, Road 2, Dhanmondi')
+            ->call('placeOrder')
+            ->assertHasNoErrors()
+            ->assertDispatched('cart-updated', count: 1, subtotal: '100.00 ৳')
+            ->assertRedirect(route('order-success', ['number' => Order::query()->value('order_number')]));
+
+        $order = Order::query()->sole();
+        $this->assertSame('580.00', $order->total);
+        $this->assertSame(1, $order->items()->count());
+        $this->assertSame($this->variant->id, $order->items()->value('product_variant_id'));
+
+        $this->assertFalse($cart->isEmpty());
+        $this->assertSame([$kept->id], array_column($cart->items(), 'variant_id'));
+        $this->assertSame(8, $this->variant->fresh()->stock);
+        $this->assertSame(5, $kept->fresh()->stock);
+    }
+
     public function test_cart_refresh_drops_unavailable_items_and_tells_the_customer(): void
     {
         $cart = app(CartService::class);

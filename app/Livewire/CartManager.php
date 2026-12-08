@@ -83,6 +83,21 @@ class CartManager extends Component
         $this->cartUpdated($cart);
     }
 
+    public function toggleSelected(int $variantId, CartService $cart): void
+    {
+        $cart->toggleSelected($variantId);
+    }
+
+    public function selectAll(CartService $cart): void
+    {
+        $cart->selectAll();
+    }
+
+    public function deselectAll(CartService $cart): void
+    {
+        $cart->deselectAll();
+    }
+
     public function remove(int $variantId, CartService $cart): void
     {
         $cart->remove($variantId);
@@ -128,11 +143,16 @@ class CartManager extends Component
     public function render(): View
     {
         $cart = app(CartService::class);
+        $selectedIds = $cart->selectedIds();
 
         return view('livewire.cart-manager', [
             'items' => $cart->items(),
             'count' => $cart->count(),
-            'subtotal' => $cart->subtotal(),
+            'selectedIds' => $selectedIds,
+            'selectedCount' => $cart->selectedCount(),
+            'selectedLineCount' => count($selectedIds),
+            'hasSelected' => $cart->hasSelectedItems(),
+            'subtotal' => $cart->selectedSubtotal(),
         ]);
     }
 }
