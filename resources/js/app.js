@@ -2,6 +2,7 @@ import { Alpine, Livewire } from '../../vendor/livewire/livewire/dist/livewire.e
 
 import carousel from './storefront/carousel'
 import cartDrawer from './storefront/cart-drawer'
+import cartDrawerPanel from './storefront/cart-drawer-panel'
 import cartLayout from './storefront/cart-layout'
 import cartSummary from './storefront/cart-summary'
 import contactForm from './storefront/contact-form'
@@ -17,6 +18,7 @@ import toaster, { toast } from './storefront/toaster'
 window.toast = toast
 
 Alpine.data('carousel', carousel)
+Alpine.data('cartDrawerPanel', cartDrawerPanel)
 Alpine.data('cartLayout', cartLayout)
 Alpine.data('cartSummary', cartSummary)
 Alpine.data('contactForm', contactForm)
