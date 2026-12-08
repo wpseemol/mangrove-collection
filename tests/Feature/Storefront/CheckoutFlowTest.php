@@ -117,19 +117,35 @@ class CheckoutFlowTest extends TestCase
         ]);
         app(CartService::class)->add($this->variant->id, 2);
 
-        // Subtotal 500 + method 80 + extra 40 = 620 delivery; with 10% coupon discount 50 → 570.
+        // Subtotal 500 + method 80 + extra 40 = 120 delivery → 620 with delivery; 10% coupon → 570.
         Livewire::test(Cart::class)
             ->assertSee('Order summary')
             ->assertSee('Coupon code')
+            ->assertSee('Products')
+            ->assertSee('Without delivery')
+            ->assertSee('With delivery')
             ->assertSee('500.00 ৳')
             ->assertSee('120.00 ৳')
             ->assertSee('620.00 ৳')
+            ->assertSet('includeDelivery', true)
+            ->call('toggleDelivery')
+            ->assertSet('includeDelivery', false)
+            ->assertSee('Estimated total')
+            ->assertSee('500.00 ৳')
+            ->call('toggleDelivery')
+            ->assertSet('includeDelivery', true)
             ->set('coupon', 'SAVE10')
             ->call('applyCoupon')
             ->assertHasNoErrors()
             ->assertSet('appliedCoupon', 'SAVE10')
+            ->assertSet('includeCoupon', true)
+            ->assertSee('Without coupon')
+            ->assertSee('With coupon')
             ->assertSee('- 50.00 ৳')
-            ->assertSee('570.00 ৳');
+            ->assertSee('570.00 ৳')
+            ->call('toggleCoupon')
+            ->assertSet('includeCoupon', false)
+            ->assertSee('620.00 ৳');
 
         $this->assertSame('SAVE10', session(CartService::SESSION_COUPON_KEY));
 

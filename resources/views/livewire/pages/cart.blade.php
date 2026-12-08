@@ -103,11 +103,11 @@
                             <p class="-mt-3 text-xs text-brand">Coupon {{ $appliedCoupon }} applied</p>
                         @endif
 
-                        <div class="mt-5 space-y-2 text-sm">
-                            <div class="flex justify-between gap-4">
+                        <div class="mt-5 space-y-3 text-sm">
+                            <div class="flex items-center justify-between gap-4">
                                 <span class="text-muted-foreground">
-                                    Subtotal
-                                    @if ($lineCount > 1)
+                                    Products
+                                    @if ($selectedCount > 0)
                                         <span class="text-xs">({{ $selectedCount }} item{{ $selectedCount === 1 ? '' : 's' }})</span>
                                     @endif
                                 </span>
@@ -120,31 +120,154 @@
                                     >{{ Site::price($subtotal) }}</span>
                                 </span>
                             </div>
-                            <div class="flex justify-between gap-4">
-                                <span class="text-muted-foreground">Delivery</span>
-                                @if ($freeShipping || $shippingCost <= 0)
+
+                            @if ($freeShipping)
+                                <div class="flex items-center justify-between gap-4">
+                                    <span class="text-muted-foreground">Delivery</span>
                                     <span class="font-medium text-foreground">Free</span>
-                                @else
-                                    <span data-price-amount="{{ (float) $shippingCost }}">
+                                </div>
+                            @else
+                                <button
+                                    type="button"
+                                    wire:click="toggleDelivery"
+                                    aria-pressed="{{ $includeDelivery ? 'true' : 'false' }}"
+                                    @class([
+                                        'flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors',
+                                        $includeDelivery ? 'border-brand/30 bg-brand/10' : 'border-border bg-card',
+                                    ])
+                                >
+                                    <span class="flex min-w-0 items-center gap-2.5">
+                                        <span @class([
+                                            'flex size-6 shrink-0 items-center justify-center rounded-full border transition-colors',
+                                            $includeDelivery
+                                                ? 'border-brand bg-brand text-brand-foreground'
+                                                : 'border-input bg-card text-transparent',
+                                        ])>
+                                            <x-lucide-check class="size-3.5" stroke-width="3" />
+                                        </span>
+                                        <span @class([
+                                            'font-medium',
+                                            $includeDelivery ? 'text-foreground' : 'text-muted-foreground line-through decoration-muted-foreground/50',
+                                        ])>Delivery</span>
+                                    </span>
+                                    <span
+                                        data-price-amount="{{ (float) $shippingCost }}"
+                                        @class([
+                                            'font-medium tabular-nums',
+                                            $includeDelivery ? 'text-foreground' : 'text-muted-foreground line-through decoration-muted-foreground/50',
+                                        ])
+                                    >
                                         <span
                                             wire:ignore
-                                            class="font-medium tabular-nums text-foreground"
+                                            class="tabular-nums"
                                             x-data="priceCounter({{ (float) $shippingCost }}, @js($currency))"
                                             x-text="display"
                                         >{{ Site::price($shippingCost) }}</span>
                                     </span>
-                                @endif
-                            </div>
-                            @if ($discount > 0)
-                                <div class="flex justify-between gap-4 text-brand">
-                                    <span>Coupon</span>
-                                    <span data-price-amount="{{ (float) $discount }}">
+                                </button>
+                            @endif
+
+                            @if ($hasCoupon)
+                                <button
+                                    type="button"
+                                    wire:click="toggleCoupon"
+                                    aria-pressed="{{ $includeCoupon ? 'true' : 'false' }}"
+                                    @class([
+                                        'flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors',
+                                        $includeCoupon ? 'border-brand/30 bg-brand/10' : 'border-border bg-card',
+                                    ])
+                                >
+                                    <span class="flex min-w-0 items-center gap-2.5">
+                                        <span @class([
+                                            'flex size-6 shrink-0 items-center justify-center rounded-full border transition-colors',
+                                            $includeCoupon
+                                                ? 'border-brand bg-brand text-brand-foreground'
+                                                : 'border-input bg-card text-transparent',
+                                        ])>
+                                            <x-lucide-check class="size-3.5" stroke-width="3" />
+                                        </span>
+                                        <span @class([
+                                            'font-medium',
+                                            $includeCoupon ? 'text-brand' : 'text-muted-foreground line-through decoration-muted-foreground/50',
+                                        ])>Coupon{{ $appliedCoupon ? ' ('.$appliedCoupon.')' : '' }}</span>
+                                    </span>
+                                    <span
+                                        data-price-amount="{{ (float) $discount }}"
+                                        @class([
+                                            'font-medium tabular-nums',
+                                            $includeCoupon ? 'text-brand' : 'text-muted-foreground line-through decoration-muted-foreground/50',
+                                        ])
+                                    >
                                         <span
                                             wire:ignore
                                             class="tabular-nums"
                                             x-data="priceCounter({{ (float) $discount }}, @js($currency))"
                                             x-text="'- ' + display"
                                         >- {{ Site::price($discount) }}</span>
+                                    </span>
+                                </button>
+                            @endif
+                        </div>
+
+                        <div class="mt-4 space-y-2 rounded-xl bg-secondary/70 p-3 text-sm">
+                            @unless ($freeShipping)
+                                <div @class([
+                                    'flex justify-between gap-4',
+                                    $includeDelivery ? 'text-muted-foreground' : 'font-medium text-foreground',
+                                ])>
+                                    <span @class([$includeDelivery ? 'line-through decoration-muted-foreground/50' : ''])>Without delivery</span>
+                                    <span data-price-amount="{{ (float) $totalWithoutDelivery }}">
+                                        <span
+                                            wire:ignore
+                                            @class(['tabular-nums', $includeDelivery ? 'line-through decoration-muted-foreground/50' : ''])
+                                            x-data="priceCounter({{ (float) $totalWithoutDelivery }}, @js($currency))"
+                                            x-text="display"
+                                        >{{ Site::price($totalWithoutDelivery) }}</span>
+                                    </span>
+                                </div>
+                                <div @class([
+                                    'flex justify-between gap-4',
+                                    $includeDelivery ? 'font-medium text-foreground' : 'text-muted-foreground',
+                                ])>
+                                    <span @class([! $includeDelivery ? 'line-through decoration-muted-foreground/50' : ''])>With delivery</span>
+                                    <span data-price-amount="{{ (float) $totalWithDelivery }}">
+                                        <span
+                                            wire:ignore
+                                            @class(['tabular-nums', ! $includeDelivery ? 'line-through decoration-muted-foreground/50' : ''])
+                                            x-data="priceCounter({{ (float) $totalWithDelivery }}, @js($currency))"
+                                            x-text="display"
+                                        >{{ Site::price($totalWithDelivery) }}</span>
+                                    </span>
+                                </div>
+                            @endunless
+
+                            @if ($hasCoupon)
+                                <div @class([
+                                    'flex justify-between gap-4',
+                                    $includeCoupon ? 'text-muted-foreground' : 'font-medium text-foreground',
+                                ])>
+                                    <span @class([$includeCoupon ? 'line-through decoration-muted-foreground/50' : ''])>Without coupon</span>
+                                    <span data-price-amount="{{ (float) $totalWithoutCoupon }}">
+                                        <span
+                                            wire:ignore
+                                            @class(['tabular-nums', $includeCoupon ? 'line-through decoration-muted-foreground/50' : ''])
+                                            x-data="priceCounter({{ (float) $totalWithoutCoupon }}, @js($currency))"
+                                            x-text="display"
+                                        >{{ Site::price($totalWithoutCoupon) }}</span>
+                                    </span>
+                                </div>
+                                <div @class([
+                                    'flex justify-between gap-4',
+                                    $includeCoupon ? 'font-medium text-foreground' : 'text-muted-foreground',
+                                ])>
+                                    <span @class([! $includeCoupon ? 'line-through decoration-muted-foreground/50' : ''])>With coupon</span>
+                                    <span data-price-amount="{{ (float) $totalWithCoupon }}">
+                                        <span
+                                            wire:ignore
+                                            @class(['tabular-nums', ! $includeCoupon ? 'line-through decoration-muted-foreground/50' : ''])
+                                            x-data="priceCounter({{ (float) $totalWithCoupon }}, @js($currency))"
+                                            x-text="display"
+                                        >{{ Site::price($totalWithCoupon) }}</span>
                                     </span>
                                 </div>
                             @endif

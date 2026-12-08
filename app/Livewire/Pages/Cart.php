@@ -20,6 +20,12 @@ class Cart extends Component
 
     public ?string $appliedCoupon = null;
 
+    /** Include estimated delivery in the cart total. */
+    public bool $includeDelivery = true;
+
+    /** Apply the remembered coupon to the cart total. */
+    public bool $includeCoupon = true;
+
     public function mount(CartService $cart): void
     {
         $removed = $cart->refresh();
@@ -103,7 +109,22 @@ class Cart extends Component
     public function clearCoupon(): void
     {
         $this->forgetCoupon();
+        $this->includeCoupon = true;
         $this->resetErrorBag('coupon');
+    }
+
+    public function toggleDelivery(): void
+    {
+        $this->includeDelivery = ! $this->includeDelivery;
+    }
+
+    public function toggleCoupon(): void
+    {
+        if (! $this->appliedCoupon) {
+            return;
+        }
+
+        $this->includeCoupon = ! $this->includeCoupon;
     }
 
     protected function syncQuantities(CartService $cart): void
@@ -158,6 +179,7 @@ class Cart extends Component
     {
         $this->coupon = $code;
         $this->appliedCoupon = $code;
+        $this->includeCoupon = true;
         session([CartService::SESSION_COUPON_KEY => $code]);
     }
 
@@ -165,6 +187,7 @@ class Cart extends Component
     {
         $this->coupon = '';
         $this->appliedCoupon = null;
+        $this->includeCoupon = true;
         session()->forget(CartService::SESSION_COUPON_KEY);
     }
 
@@ -207,8 +230,21 @@ class Cart extends Component
         $cart = app(CartService::class);
         $selectedIds = $cart->selectedIds();
         $estimate = $this->estimate($cart);
-        $discount = $this->discountAmount($estimate['subtotal']);
-        $total = round($estimate['subtotal'] + $estimate['shipping'] - $discount, 2);
+        $subtotal = $estimate['subtotal'];
+        $shipping = $estimate['shipping'];
+        $freeShipping = $estimate['free_shipping'] || $shipping <= 0;
+        $discount = $this->discountAmount($subtotal);
+        $hasCoupon = $this->appliedCoupon !== null && $discount > 0;
+        $includeDelivery = $freeShipping ? true : $this->includeDelivery;
+        $includeCoupon = $hasCoupon ? $this->includeCoupon : true;
+
+        $chargedShipping = ($includeDelivery && ! $freeShipping) ? $shipping : 0.0;
+        $chargedDiscount = ($includeCoupon && $hasCoupon) ? $discount : 0.0;
+        $totalWithoutDelivery = $subtotal;
+        $totalWithDelivery = round($subtotal + $shipping, 2);
+        $totalWithoutCoupon = round($subtotal + $chargedShipping, 2);
+        $totalWithCoupon = round($subtotal + $chargedShipping - $discount, 2);
+        $total = round($subtotal + $chargedShipping - $chargedDiscount, 2);
 
         return view('livewire.pages.cart', [
             'items' => $cart->items(),
@@ -217,10 +253,17 @@ class Cart extends Component
             'selectedCount' => $cart->selectedCount(),
             'selectedLineCount' => count($selectedIds),
             'hasSelected' => $cart->hasSelectedItems(),
-            'subtotal' => $estimate['subtotal'],
-            'shippingCost' => $estimate['shipping'],
-            'freeShipping' => $estimate['free_shipping'],
+            'subtotal' => $subtotal,
+            'shippingCost' => $shipping,
+            'freeShipping' => $freeShipping,
+            'includeDelivery' => $includeDelivery,
+            'includeCoupon' => $includeCoupon,
             'discount' => $discount,
+            'hasCoupon' => $hasCoupon,
+            'totalWithoutDelivery' => $totalWithoutDelivery,
+            'totalWithDelivery' => $totalWithDelivery,
+            'totalWithoutCoupon' => $totalWithoutCoupon,
+            'totalWithCoupon' => $totalWithCoupon,
             'total' => $total,
             'threshold' => Site::setting('free_shipping_threshold'),
         ])->layout('layouts::app', [
