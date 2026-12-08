@@ -188,7 +188,14 @@ class SettingsService
         config([
             'services.google.client_id' => $this->get('google_client_id'),
             'services.google.client_secret' => $this->get('google_client_secret'),
-            'services.google.redirect' => $this->get('google_redirect_uri'),
+            'services.google.redirect' => $this->get('google_redirect_uri') ?: url('/auth/google/callback'),
+            'services.facebook.client_id' => $this->get('facebook_client_id'),
+            'services.facebook.client_secret' => $this->get('facebook_client_secret'),
+            'services.facebook.redirect' => $this->get('facebook_redirect_uri') ?: url('/auth/facebook/callback'),
+            // Socialite's OAuth 2 Twitter driver reads the hyphenated config key.
+            'services.twitter-oauth-2.client_id' => $this->get('twitter_client_id'),
+            'services.twitter-oauth-2.client_secret' => $this->get('twitter_client_secret'),
+            'services.twitter-oauth-2.redirect' => $this->get('twitter_redirect_uri') ?: url('/auth/twitter/callback'),
         ]);
 
         $mailer = $this->get('mail_mailer') ?: 'log';

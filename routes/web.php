@@ -1,10 +1,11 @@
 <?php
 
-use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\Auth\LogoutController;
+use App\Http\Controllers\Auth\SocialAuthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\SeoController;
 use App\Livewire\Pages;
+use App\Services\AuthService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -60,8 +61,12 @@ Route::middleware('guest')->group(function () {
 Route::livewire('/reset-password', Pages\Auth\ResetPassword::class)->name('password.reset');
 
 Route::middleware(['guest', 'throttle:auth'])->group(function () {
-    Route::get('/auth/google/redirect', [GoogleController::class, 'redirect'])->name('auth.google.redirect');
-    Route::get('/auth/google/callback', [GoogleController::class, 'callback'])->name('auth.google.callback');
+    Route::get('/auth/{provider}/redirect', [SocialAuthController::class, 'redirect'])
+        ->whereIn('provider', AuthService::SOCIAL_PROVIDERS)
+        ->name('auth.social.redirect');
+    Route::get('/auth/{provider}/callback', [SocialAuthController::class, 'callback'])
+        ->whereIn('provider', AuthService::SOCIAL_PROVIDERS)
+        ->name('auth.social.callback');
 });
 Route::post('/logout', LogoutController::class)->name('logout');
 

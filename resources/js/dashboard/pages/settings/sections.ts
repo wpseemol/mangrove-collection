@@ -36,6 +36,15 @@ export type CardDef = {
   title: string
   description?: string
   fields: FieldDef[]
+  /** Header toggles the card body. Defaults closed when true. */
+  collapsible?: boolean
+  /** Start expanded (only used when collapsible). */
+  defaultOpen?: boolean
+  /**
+   * Non-switch fields stay hidden until the admin confirms their account password.
+   * Uses the card's secret field key for the reveal API check.
+   */
+  lockCredentials?: boolean
 }
 
 export type SectionDef = {
@@ -275,12 +284,61 @@ export const SECTIONS: SectionDef[] = [
       {
         title: 'Google',
         description:
-          'Create a "Web application" OAuth client in Google Cloud Console and add the storefront URL as an authorised JavaScript origin. The button appears once it is enabled and a client ID is saved.',
+          'Create a Web application OAuth client in Google Cloud Console. Add your storefront origin as an authorised JavaScript origin, and register the Redirect URI below as an authorised redirect URI. The button appears only when this is enabled and both Client ID and Client secret are saved.',
+        collapsible: true,
+        lockCredentials: true,
         fields: [
           { key: 'google_login_enabled', label: 'Enable "Continue with Google"', kind: 'switch', wide: true },
           { key: 'google_client_id', label: 'Client ID', kind: 'text', max: 255, wide: true, placeholder: '1234-abc.apps.googleusercontent.com' },
           { key: 'google_client_secret', label: 'Client secret', kind: 'secret', wide: true },
-          { key: 'google_redirect_uri', label: 'Redirect URI', kind: 'url', wide: true, placeholder: 'https://mangrove-collection.com/login' },
+          {
+            key: 'google_redirect_uri',
+            label: 'Redirect URI',
+            kind: 'url',
+            wide: true,
+            placeholder: 'https://your-domain.com/auth/google/callback',
+            description: 'Must match Google Cloud exactly. Leave blank to use /auth/google/callback on this site.',
+          },
+        ],
+      },
+      {
+        title: 'Facebook',
+        description:
+          'Create a Facebook Login app in Meta for Developers. Add the Redirect URI below under Valid OAuth Redirect URIs. The button appears when enabled with App ID and App secret saved.',
+        collapsible: true,
+        lockCredentials: true,
+        fields: [
+          { key: 'facebook_login_enabled', label: 'Enable "Continue with Facebook"', kind: 'switch', wide: true },
+          { key: 'facebook_client_id', label: 'App ID', kind: 'text', max: 255, wide: true, placeholder: '123456789012345' },
+          { key: 'facebook_client_secret', label: 'App secret', kind: 'secret', wide: true },
+          {
+            key: 'facebook_redirect_uri',
+            label: 'Redirect URI',
+            kind: 'url',
+            wide: true,
+            placeholder: 'https://your-domain.com/auth/facebook/callback',
+            description: 'Must match Meta exactly. Leave blank to use /auth/facebook/callback on this site.',
+          },
+        ],
+      },
+      {
+        title: 'X (Twitter)',
+        description:
+          'Create an app in the X Developer Portal with OAuth 2.0. Request the users.email scope, and register the Redirect URI below. The button appears when enabled with Client ID and Client secret saved.',
+        collapsible: true,
+        lockCredentials: true,
+        fields: [
+          { key: 'twitter_login_enabled', label: 'Enable "Continue with X"', kind: 'switch', wide: true },
+          { key: 'twitter_client_id', label: 'Client ID', kind: 'text', max: 255, wide: true, placeholder: 'Your X OAuth 2.0 Client ID' },
+          { key: 'twitter_client_secret', label: 'Client secret', kind: 'secret', wide: true },
+          {
+            key: 'twitter_redirect_uri',
+            label: 'Redirect URI',
+            kind: 'url',
+            wide: true,
+            placeholder: 'https://your-domain.com/auth/twitter/callback',
+            description: 'Must match the X app exactly. Leave blank to use /auth/twitter/callback on this site.',
+          },
         ],
       },
     ],

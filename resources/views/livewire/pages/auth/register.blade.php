@@ -3,7 +3,7 @@
         @if ($methods['none'])
             <x-auth.sign-in-unavailable />
         @elseif (! $methods['password'])
-            <x-auth.google-button label="Sign up with Google" :divider="false" :redirect="$redirect" />
+            <x-auth.social-buttons :divider="false" :redirect="$redirect" signup />
             <p class="mt-6 text-center text-sm text-muted-foreground">
                 Already have an account?
                 <a href="{{ route('login', array_filter(['redirect' => $redirect])) }}" wire:navigate.preserve-scroll class="font-medium text-primary hover:underline">Log in</a>
@@ -38,7 +38,7 @@
                 </x-ui.button>
             </form>
 
-            <x-auth.google-button label="Sign up with Google" :redirect="$redirect" />
+            <x-auth.social-buttons :redirect="$redirect" signup />
 
             <p class="mt-6 text-center text-sm text-muted-foreground">
                 Already have an account?

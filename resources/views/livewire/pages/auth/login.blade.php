@@ -3,8 +3,8 @@
         @if ($methods['none'])
             <x-auth.sign-in-unavailable />
         @elseif (! $methods['password'])
-            <x-auth.google-button :divider="false" :redirect="$redirect" />
-            <p class="mt-6 text-center text-sm text-muted-foreground">New here? Continuing with Google creates your account automatically.</p>
+            <x-auth.social-buttons :divider="false" :redirect="$redirect" />
+            <p class="mt-6 text-center text-sm text-muted-foreground">New here? Continuing with a social account creates yours automatically.</p>
         @else
             <form wire:submit="authenticate" class="space-y-4">
                 <x-form-field id="login" label="Email or phone" :error="$errors->first('login')">
@@ -39,7 +39,7 @@
                 </x-ui.button>
             </form>
 
-            <x-auth.google-button :redirect="$redirect" />
+            <x-auth.social-buttons :redirect="$redirect" />
 
             <p class="mt-6 text-center text-sm text-muted-foreground">
                 New to Mangrove Collection?

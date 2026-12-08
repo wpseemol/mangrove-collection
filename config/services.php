@@ -35,6 +35,18 @@ return [
         'redirect' => null,
     ],
 
+    'facebook' => [
+        'client_id' => null,
+        'client_secret' => null,
+        'redirect' => null,
+    ],
+
+    'twitter-oauth-2' => [
+        'client_id' => null,
+        'client_secret' => null,
+        'redirect' => null,
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

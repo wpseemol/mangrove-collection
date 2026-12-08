@@ -20,7 +20,7 @@ use Throwable;
 /**
  * Customer and staff sign-in rules shared by the JSON API (dashboard) and the Livewire storefront:
  * email-or-phone login, the `password_login_enabled` switch, deactivated accounts, password resets,
- * Google account linking and the `web` guard session.
+ * social account linking (Google, Facebook, X/Twitter) and the `web` guard session.
  */
 class AuthService
 {
@@ -32,17 +32,30 @@ class AuthService
 
     public function __construct(protected SettingsService $settings) {}
 
+    /** @var list<string> */
+    public const SOCIAL_PROVIDERS = ['google', 'facebook', 'twitter'];
+
     /**
      * Customer sign-in methods the admin has switched on in the dashboard.
      *
-     * @return array{password: bool, google: bool, none: bool}
+     * @return array{password: bool, google: bool, facebook: bool, twitter: bool, social: bool, none: bool}
      */
     public function loginMethods(): array
     {
         $password = $this->passwordLoginEnabled();
-        $google = $this->googleConfigured();
+        $google = $this->providerConfigured('google');
+        $facebook = $this->providerConfigured('facebook');
+        $twitter = $this->providerConfigured('twitter');
+        $social = $google || $facebook || $twitter;
 
-        return ['password' => $password, 'google' => $google, 'none' => ! $password && ! $google];
+        return [
+            'password' => $password,
+            'google' => $google,
+            'facebook' => $facebook,
+            'twitter' => $twitter,
+            'social' => $social,
+            'none' => ! $password && ! $social,
+        ];
     }
 
     public function passwordLoginEnabled(): bool
@@ -50,12 +63,65 @@ class AuthService
         return (bool) $this->settings->get('password_login_enabled');
     }
 
+    public function isSocialProvider(string $provider): bool
+    {
+        return in_array($provider, self::SOCIAL_PROVIDERS, true);
+    }
+
+    /** Socialite driver name for a dashboard provider key. */
+    public function socialiteDriver(string $provider): string
+    {
+        return match ($provider) {
+            'twitter' => 'twitter-oauth-2',
+            default => $provider,
+        };
+    }
+
+    public function socialIdColumn(string $provider): string
+    {
+        return match ($provider) {
+            'google' => 'google_id',
+            'facebook' => 'facebook_id',
+            'twitter' => 'twitter_id',
+            default => throw new \InvalidArgumentException("Unknown social provider [{$provider}]."),
+        };
+    }
+
+    public function providerConfigured(string $provider, bool $requireRedirect = false): bool
+    {
+        if (! $this->isSocialProvider($provider)) {
+            return false;
+        }
+
+        $ready = (bool) $this->settings->get("{$provider}_login_enabled")
+            && $this->settings->filled("{$provider}_client_id")
+            && $this->settings->filled("{$provider}_client_secret");
+
+        if (! $ready) {
+            return false;
+        }
+
+        // API authorization-code flows need an explicit frontend redirect URI in settings.
+        // Storefront OAuth falls back to the named callback route when the setting is empty.
+        return ! $requireRedirect || $this->settings->filled("{$provider}_redirect_uri");
+    }
+
+    /** @deprecated Use providerConfigured('google') */
     public function googleConfigured(bool $requireRedirect = false): bool
     {
-        return $this->settings->get('google_login_enabled')
-            && $this->settings->filled('google_client_id')
-            && $this->settings->filled('google_client_secret')
-            && (! $requireRedirect || $this->settings->filled('google_redirect_uri'));
+        return $this->providerConfigured('google', $requireRedirect);
+    }
+
+    /** Absolute callback URL registered with the provider (falls back to the storefront route). */
+    public function providerRedirectUri(string $provider): string
+    {
+        $saved = $this->settings->get("{$provider}_redirect_uri");
+
+        if (filled($saved)) {
+            return (string) $saved;
+        }
+
+        return route('auth.social.callback', $provider, absolute: true);
     }
 
     /**
@@ -247,45 +313,73 @@ class AuthService
     }
 
     /**
-     * Finds the account for a Google profile (by Google id, then by email), links it, or creates a new customer.
-     * Errors are reported on `google`.
+     * Finds the account for a social profile (by provider id, then by email), links it, or creates a new customer.
      *
      * @throws ValidationException
      */
-    public function resolveGoogleUser(SocialiteUser $googleUser): User
+    public function resolveSocialUser(string $provider, SocialiteUser $socialUser): User
     {
-        $email = strtolower((string) $googleUser->getEmail());
-
-        $verified = $googleUser->user['email_verified'] ?? null;
-
-        if ($email === '' || ($verified !== true && $verified !== 'true')) {
-            throw ValidationException::withMessages(['google' => 'Your Google account email is not verified.']);
+        if (! $this->isSocialProvider($provider)) {
+            throw ValidationException::withMessages([$provider => 'Unsupported sign-in method.']);
         }
 
-        $user = User::query()->where('google_id', $googleUser->getId())->first()
+        $column = $this->socialIdColumn($provider);
+        $email = strtolower((string) $socialUser->getEmail());
+        $label = match ($provider) {
+            'google' => 'Google',
+            'facebook' => 'Facebook',
+            'twitter' => 'X (Twitter)',
+            default => $provider,
+        };
+
+        if ($email === '') {
+            throw ValidationException::withMessages([
+                $provider => "Your {$label} account did not share an email address. Allow email access and try again.",
+            ]);
+        }
+
+        if ($provider === 'google') {
+            $verified = $socialUser->user['email_verified'] ?? null;
+
+            if ($verified !== true && $verified !== 'true') {
+                throw ValidationException::withMessages([$provider => 'Your Google account email is not verified.']);
+            }
+        }
+
+        $user = User::query()->where($column, $socialUser->getId())->first()
             ?? User::query()->where('email', $email)->first();
 
         if (! $user) {
             $user = User::query()->create([
-                'name' => $googleUser->getName() ?: $email,
+                'name' => $socialUser->getName() ?: ($socialUser->getNickname() ?: $email),
                 'email' => $email,
-                'avatar' => $googleUser->getAvatar(),
-                'google_id' => $googleUser->getId(),
+                'avatar' => $socialUser->getAvatar(),
+                $column => $socialUser->getId(),
                 'email_verified_at' => now(),
             ]);
         } else {
             $user->forceFill(array_filter([
-                'google_id' => $user->google_id ?? $googleUser->getId(),
-                'avatar' => $user->avatar ?? $googleUser->getAvatar(),
+                $column => $user->{$column} ?? $socialUser->getId(),
+                'avatar' => $user->avatar ?? $socialUser->getAvatar(),
                 'email_verified_at' => $user->email_verified_at ?? now(),
             ]))->save();
         }
 
         if (! $user->is_active) {
-            throw ValidationException::withMessages(['google' => self::DEACTIVATED]);
+            throw ValidationException::withMessages([$provider => self::DEACTIVATED]);
         }
 
         return $user;
+    }
+
+    /**
+     * @deprecated Use resolveSocialUser('google', $user)
+     *
+     * @throws ValidationException
+     */
+    public function resolveGoogleUser(SocialiteUser $googleUser): User
+    {
+        return $this->resolveSocialUser('google', $googleUser);
     }
 
     /**

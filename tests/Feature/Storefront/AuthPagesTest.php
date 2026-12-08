@@ -302,6 +302,64 @@ class AuthPagesTest extends TestCase
             ->assertSessionHas('auth_error', 'Google login is not configured.');
     }
 
+    public function test_facebook_and_twitter_buttons_appear_when_configured(): void
+    {
+        app(SettingsService::class)->update([
+            'facebook_login_enabled' => true,
+            'facebook_client_id' => 'fb-app-id',
+            'facebook_client_secret' => 'fb-secret',
+            'twitter_login_enabled' => true,
+            'twitter_client_id' => 'tw-client-id',
+            'twitter_client_secret' => 'tw-secret',
+        ]);
+
+        $this->get('/login')
+            ->assertSee('Continue with Facebook')
+            ->assertSee('Continue with X')
+            ->assertDontSee('Continue with Google');
+    }
+
+    public function test_facebook_callback_creates_a_customer(): void
+    {
+        app(SettingsService::class)->update([
+            'facebook_login_enabled' => true,
+            'facebook_client_id' => 'fb-app-id',
+            'facebook_client_secret' => 'fb-secret',
+        ]);
+
+        $provider = Mockery::mock(GoogleProvider::class);
+        $provider->shouldReceive('redirectUrl')->with(route('auth.social.callback', 'facebook'))->andReturnSelf();
+        $provider->shouldReceive('scopes')->with(['email', 'public_profile'])->andReturnSelf();
+        $provider->shouldReceive('user')->andReturn(
+            (new SocialiteUser)->map([
+                'id' => 'fb-9',
+                'name' => 'Fb User',
+                'email' => 'fb@example.com',
+                'avatar' => null,
+            ])
+        );
+
+        Socialite::shouldReceive('driver')->with('facebook')->andReturn($provider);
+
+        $this->get('/auth/facebook/callback?code=abc')->assertRedirect(route('account'));
+
+        $this->assertDatabaseHas('users', ['email' => 'fb@example.com', 'facebook_id' => 'fb-9']);
+        $this->assertAuthenticated('web');
+    }
+
+    public function test_google_stays_inactive_without_client_secret(): void
+    {
+        app(SettingsService::class)->update([
+            'google_login_enabled' => true,
+            'google_client_id' => 'client-123',
+        ]);
+
+        $this->get('/login')->assertDontSee('Continue with Google');
+        $this->get('/auth/google/redirect')
+            ->assertRedirect(route('login'))
+            ->assertSessionHas('auth_error', 'Google login is not configured.');
+    }
+
     protected function configureGoogle(): void
     {
         app(SettingsService::class)->update([
@@ -314,7 +372,7 @@ class AuthPagesTest extends TestCase
     protected function mockGoogleProvider(): GoogleProvider&Mockery\MockInterface
     {
         $provider = Mockery::mock(GoogleProvider::class);
-        $provider->shouldReceive('redirectUrl')->with(route('auth.google.callback'))->andReturnSelf();
+        $provider->shouldReceive('redirectUrl')->with(route('auth.social.callback', 'google'))->andReturnSelf();
 
         Socialite::shouldReceive('driver')->with('google')->andReturn($provider);
 

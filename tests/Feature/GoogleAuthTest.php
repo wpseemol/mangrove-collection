@@ -27,6 +27,22 @@ class GoogleAuthTest extends TestCase
 
         $this->assertSame('client-123', config('services.google.client_id'));
         $this->assertSame('secret-xyz', config('services.google.client_secret'));
+        $this->assertSame('http://localhost:8000/login', config('services.google.redirect'));
+    }
+
+    public function test_facebook_and_twitter_credentials_are_loaded_from_the_database(): void
+    {
+        app(SettingsService::class)->update([
+            'facebook_client_id' => 'fb-id',
+            'facebook_client_secret' => 'fb-secret',
+            'twitter_client_id' => 'tw-id',
+            'twitter_client_secret' => 'tw-secret',
+        ]);
+
+        $this->assertSame('fb-id', config('services.facebook.client_id'));
+        $this->assertSame('fb-secret', config('services.facebook.client_secret'));
+        $this->assertSame('tw-id', config('services.twitter-oauth-2.client_id'));
+        $this->assertSame('tw-secret', config('services.twitter-oauth-2.client_secret'));
     }
 
     public function test_google_access_token_creates_and_logs_in_a_user(): void

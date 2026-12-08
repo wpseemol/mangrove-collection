@@ -84,6 +84,20 @@ final class SettingRegistry
                 'google_redirect_uri' => ['type' => 'url', 'public' => false, 'default' => null],
             ],
 
+            'facebook' => [
+                'facebook_login_enabled' => ['type' => 'boolean', 'public' => true, 'default' => false],
+                'facebook_client_id' => ['type' => 'string', 'public' => true, 'default' => null],
+                'facebook_client_secret' => ['type' => 'string', 'encrypted' => true, 'default' => null],
+                'facebook_redirect_uri' => ['type' => 'url', 'public' => false, 'default' => null],
+            ],
+
+            'twitter' => [
+                'twitter_login_enabled' => ['type' => 'boolean', 'public' => true, 'default' => false],
+                'twitter_client_id' => ['type' => 'string', 'public' => true, 'default' => null],
+                'twitter_client_secret' => ['type' => 'string', 'encrypted' => true, 'default' => null],
+                'twitter_redirect_uri' => ['type' => 'url', 'public' => false, 'default' => null],
+            ],
+
             'mail' => [
                 'mail_mailer' => ['type' => 'string', 'default' => 'log', 'options' => ['smtp', 'log']],
                 'mail_host' => ['type' => 'string', 'default' => null],

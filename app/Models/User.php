@@ -16,9 +16,22 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, Notifiable;
 
-    protected $fillable = ['name', 'email', 'phone', 'avatar', 'password', 'role', 'is_active', 'google_id', 'email_verified_at', 'last_login_at'];
+    protected $fillable = [
+        'name',
+        'email',
+        'phone',
+        'avatar',
+        'password',
+        'role',
+        'is_active',
+        'google_id',
+        'facebook_id',
+        'twitter_id',
+        'email_verified_at',
+        'last_login_at',
+    ];
 
-    protected $hidden = ['password', 'remember_token', 'google_id'];
+    protected $hidden = ['password', 'remember_token', 'google_id', 'facebook_id', 'twitter_id'];
 
     /**
      * @var array<string, mixed>

@@ -14,12 +14,18 @@ export function RevealSecretDialog({
   open,
   onOpenChange,
   onRevealed,
+  title,
+  description,
+  confirmLabel = 'Show secret',
 }: {
   settingKey: string
   label: string
   open: boolean
   onOpenChange: (open: boolean) => void
   onRevealed: (value: string | null) => void
+  title?: string
+  description?: string
+  confirmLabel?: string
 }) {
   const id = `reveal-${settingKey}`
   const [password, setPassword] = useState('')
@@ -64,11 +70,13 @@ export function RevealSecretDialog({
             <span className="flex size-10 items-center justify-center rounded-full bg-primary/10 text-primary">
               <LockKeyhole className="size-5" />
             </span>
-            <DialogTitle>Show {label.toLowerCase()}</DialogTitle>
-            <DialogDescription>For your security, confirm your account password to view this saved secret. It hides again after a minute.</DialogDescription>
+            <DialogTitle>{title ?? `Show ${label.toLowerCase()}`}</DialogTitle>
+            <DialogDescription>
+              {description ?? 'For your security, confirm your account password to view this saved secret. It hides again after a minute.'}
+            </DialogDescription>
           </DialogHeader>
 
-          <FormField id={id} label="Your password" error={error}>
+          <FormField id={id} label="Your admin password" error={error}>
             <div className="relative">
               <Input
                 id={id}
@@ -99,7 +107,7 @@ export function RevealSecretDialog({
               Cancel
             </Button>
             <Button type="submit" disabled={reveal.isPending}>
-              {reveal.isPending ? <Loader2 className="animate-spin" /> : <Eye />} Show secret
+              {reveal.isPending ? <Loader2 className="animate-spin" /> : <Eye />} {confirmLabel}
             </Button>
           </DialogFooter>
         </form>

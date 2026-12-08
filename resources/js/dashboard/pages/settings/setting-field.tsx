@@ -29,11 +29,16 @@ export function SettingField({
   value,
   errors,
   onChange,
+  revealedSecret,
+  onSecretHidden,
 }: {
   field: FieldDef
   value: DraftValue
   errors: Errors
   onChange: (value: DraftValue) => void
+  /** When the parent already unlocked credentials, seed the saved secret here. */
+  revealedSecret?: string | null
+  onSecretHidden?: () => void
 }) {
   const id = `setting-${field.key}`
   const error = errors[field.key]
@@ -124,7 +129,18 @@ export function SettingField({
       )
 
     case 'secret':
-      return <SecretField id={id} field={field} value={value as string} error={error} onChange={onChange} className={className} />
+      return (
+        <SecretField
+          id={id}
+          field={field}
+          value={value as string}
+          error={error}
+          onChange={onChange}
+          className={className}
+          revealedSecret={revealedSecret}
+          onSecretHidden={onSecretHidden}
+        />
+      )
 
     case 'social': {
       const links = value as Record<string, string>
@@ -181,6 +197,8 @@ function SecretField({
   error,
   className,
   onChange,
+  revealedSecret,
+  onSecretHidden,
 }: {
   id: string
   field: FieldDef
@@ -188,6 +206,8 @@ function SecretField({
   error?: string
   className?: string
   onChange: (value: string) => void
+  revealedSecret?: string | null
+  onSecretHidden?: () => void
 }) {
   const [visible, setVisible] = useState(false)
   const [asking, setAsking] = useState(false)
@@ -197,14 +217,30 @@ function SecretField({
   const showingSaved = stored && revealed !== null
 
   useEffect(() => {
-    if (!showingSaved) return
+    if (revealedSecret === undefined) {
+      return
+    }
+
+    setRevealed(revealedSecret)
+    if (revealedSecret !== null) {
+      setVisible(true)
+    }
+  }, [revealedSecret])
+
+  useEffect(() => {
+    if (!showingSaved || revealedSecret !== undefined) return
     const timer = window.setTimeout(() => setRevealed(null), REVEAL_SECONDS * 1000)
     return () => window.clearTimeout(timer)
-  }, [showingSaved])
+  }, [showingSaved, revealedSecret])
+
+  const hideSaved = () => {
+    setRevealed(null)
+    onSecretHidden?.()
+  }
 
   const toggle = () => {
     if (!stored) setVisible((v) => !v)
-    else if (showingSaved) setRevealed(null)
+    else if (showingSaved) hideSaved()
     else setAsking(true)
   }
 
@@ -231,7 +267,7 @@ function SecretField({
           type={shown ? 'text' : 'password'}
           value={showingSaved ? revealed : value}
           onChange={(e) => {
-            setRevealed(null)
+            hideSaved()
             onChange(e.target.value)
           }}
           onFocus={(e) => stored && e.target.select()}
@@ -252,7 +288,7 @@ function SecretField({
           </button>
         )}
       </div>
-      {stored && (
+      {stored && revealedSecret === undefined && (
         <RevealSecretDialog settingKey={field.key} label={field.label} open={asking} onOpenChange={setAsking} onRevealed={(v) => setRevealed(v ?? '')} />
       )}
     </FormField>

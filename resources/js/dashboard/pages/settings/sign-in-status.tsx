@@ -27,16 +27,38 @@ function Row({ icon, name, state }: { icon: ReactNode; name: string; state: Stat
   )
 }
 
+function providerState(draft: Draft, prefix: 'google' | 'facebook' | 'twitter'): State {
+  const enabled = Boolean(draft[`${prefix}_login_enabled`])
+  const clientId = String(draft[`${prefix}_client_id`] ?? '').trim()
+  // Secrets load masked as ******** when already saved; empty means not set.
+  const clientSecret = String(draft[`${prefix}_client_secret`] ?? '').trim()
+
+  if (!enabled) {
+    return { label: 'Inactive', tone: 'off' }
+  }
+
+  if (!clientId && !clientSecret) {
+    return { label: 'Needs credentials', tone: 'warn' }
+  }
+
+  if (!clientId) {
+    return { label: 'Needs client ID', tone: 'warn' }
+  }
+
+  if (!clientSecret) {
+    return { label: 'Needs client secret', tone: 'warn' }
+  }
+
+  return { label: 'Active', tone: 'on' }
+}
+
 /** What the storefront sign-in page will offer with the values currently in the form. */
 export function SignInStatus({ draft }: { draft: Draft }) {
   const password: State = draft.password_login_enabled ? { label: 'Active', tone: 'on' } : { label: 'Inactive', tone: 'off' }
-  const googleReady = Boolean(draft.google_login_enabled) && String(draft.google_client_id ?? '').trim() !== ''
-  const google: State = !draft.google_login_enabled
-    ? { label: 'Inactive', tone: 'off' }
-    : googleReady
-      ? { label: 'Active', tone: 'on' }
-      : { label: 'Needs client ID', tone: 'warn' }
-  const none = password.tone !== 'on' && google.tone !== 'on'
+  const google = providerState(draft, 'google')
+  const facebook = providerState(draft, 'facebook')
+  const twitter = providerState(draft, 'twitter')
+  const none = password.tone !== 'on' && google.tone !== 'on' && facebook.tone !== 'on' && twitter.tone !== 'on'
 
   return (
     <Card className="h-fit xl:sticky xl:top-20">
@@ -48,6 +70,8 @@ export function SignInStatus({ draft }: { draft: Draft }) {
         <ul className="space-y-2">
           <Row icon={<Mail className="size-4" />} name="Email & password" state={password} />
           <Row icon={<KeyRound className="size-4" />} name="Google" state={google} />
+          <Row icon={<KeyRound className="size-4" />} name="Facebook" state={facebook} />
+          <Row icon={<KeyRound className="size-4" />} name="X (Twitter)" state={twitter} />
         </ul>
         {none && (
           <p className="flex gap-2 rounded-lg bg-destructive/10 p-3 text-xs text-destructive">

@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { ApiError, api, errorMessage } from '@/lib/api'
 import { settingsQueryKey } from '@/lib/queries'
 import type { AdminSettings, SettingMeta } from '@/lib/types'
@@ -14,7 +13,7 @@ import { changedPayload, toDraft, validateDraft, validateField, type Draft, type
 import type { SectionDef } from './sections'
 import { MailPresets } from './mail-presets'
 import { MailStatus } from './mail-status'
-import { SettingField } from './setting-field'
+import { SettingsCard } from './settings-card'
 import { SignInStatus } from './sign-in-status'
 import { TestDelivery } from './test-delivery'
 import { WhatsAppPreview } from './whatsapp-preview'
@@ -91,17 +90,7 @@ export function SectionForm({
         <div className="grid min-w-0 content-start gap-4">
           {section.id === 'mail' && <MailPresets onApply={(values) => Object.entries(values).forEach(([key, value]) => set(key, value))} />}
           {section.cards.map((card) => (
-            <Card key={card.title}>
-              <CardHeader>
-                <CardTitle>{card.title}</CardTitle>
-                {card.description && <CardDescription>{card.description}</CardDescription>}
-              </CardHeader>
-              <CardContent className="grid gap-4 sm:grid-cols-2">
-                {card.fields.map((field) => (
-                  <SettingField key={field.key} field={field} value={draft[field.key]} errors={errors} onChange={(value) => set(field.key, value)} />
-                ))}
-              </CardContent>
-            </Card>
+            <SettingsCard key={card.title} card={card} draft={draft} errors={errors} onChange={set} />
           ))}
         </div>
 
