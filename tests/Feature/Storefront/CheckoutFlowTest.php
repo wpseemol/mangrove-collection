@@ -122,15 +122,16 @@ class CheckoutFlowTest extends TestCase
             ->assertSee('Order summary')
             ->assertSee('Coupon code')
             ->assertSee('Products')
-            ->assertSee('Without delivery')
-            ->assertSee('With delivery')
+            ->assertSee('Estimated total')
+            ->assertDontSee('Without delivery')
+            ->assertDontSee('With delivery')
             ->assertSee('500.00 ৳')
             ->assertSee('120.00 ৳')
             ->assertSee('620.00 ৳')
+            ->assertSee('Delivery is confirmed on checkout')
             ->assertSet('includeDelivery', true)
             ->call('toggleDelivery')
             ->assertSet('includeDelivery', false)
-            ->assertSee('Estimated total')
             ->assertSee('500.00 ৳')
             ->call('toggleDelivery')
             ->assertSet('includeDelivery', true)
@@ -139,8 +140,7 @@ class CheckoutFlowTest extends TestCase
             ->assertHasNoErrors()
             ->assertSet('appliedCoupon', 'SAVE10')
             ->assertSet('includeCoupon', true)
-            ->assertSee('Without coupon')
-            ->assertSee('With coupon')
+            ->assertDontSee('Without coupon')
             ->assertSee('- 50.00 ৳')
             ->assertSee('570.00 ৳')
             ->call('toggleCoupon')
@@ -149,9 +149,12 @@ class CheckoutFlowTest extends TestCase
 
         $this->assertSame('SAVE10', session(CartService::SESSION_COUPON_KEY));
 
+        // Checkout always prices delivery for the selected method (cart toggle does not skip it).
         Livewire::test(Checkout::class)
             ->assertSet('appliedCoupon', 'SAVE10')
-            ->assertSee('Coupon SAVE10 applied');
+            ->assertSee('Coupon SAVE10 applied')
+            ->assertSee('120.00 ৳')
+            ->assertSee('570.00 ৳');
     }
 
     public function test_cart_drawer_does_not_show_delivery_or_coupon(): void

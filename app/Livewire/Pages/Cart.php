@@ -240,10 +240,6 @@ class Cart extends Component
 
         $chargedShipping = ($includeDelivery && ! $freeShipping) ? $shipping : 0.0;
         $chargedDiscount = ($includeCoupon && $hasCoupon) ? $discount : 0.0;
-        $totalWithoutDelivery = $subtotal;
-        $totalWithDelivery = round($subtotal + $shipping, 2);
-        $totalWithoutCoupon = round($subtotal + $chargedShipping, 2);
-        $totalWithCoupon = round($subtotal + $chargedShipping - $discount, 2);
         $total = round($subtotal + $chargedShipping - $chargedDiscount, 2);
 
         return view('livewire.pages.cart', [
@@ -260,10 +256,6 @@ class Cart extends Component
             'includeCoupon' => $includeCoupon,
             'discount' => $discount,
             'hasCoupon' => $hasCoupon,
-            'totalWithoutDelivery' => $totalWithoutDelivery,
-            'totalWithDelivery' => $totalWithDelivery,
-            'totalWithoutCoupon' => $totalWithoutCoupon,
-            'totalWithCoupon' => $totalWithCoupon,
             'total' => $total,
             'threshold' => Site::setting('free_shipping_threshold'),
         ])->layout('layouts::app', [
