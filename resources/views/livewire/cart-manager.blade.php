@@ -3,6 +3,7 @@
 
     $lineCount = count($items);
     $allSelected = $lineCount > 0 && $selectedLineCount === $lineCount;
+    $currency = Site::currencySymbol();
 @endphp
 
 <div
@@ -30,7 +31,7 @@
                         <button
                             type="button"
                             wire:click="{{ $allSelected ? 'deselectAll' : 'selectAll' }}"
-                            class="text-xs font-medium text-primary hover:underline"
+                            class="text-xs font-medium text-brand hover:underline"
                         >
                             {{ $allSelected ? 'Deselect all' : 'Select all' }}
                         </button>
@@ -70,52 +71,48 @@
             @endif
         </div>
 
-        <div class="mt-auto space-y-3 border-t bg-popover p-4">
+        <div class="mt-auto space-y-3 border-t bg-popover p-4" data-price-amount="{{ $subtotal }}">
             @if ($items)
-                <div
-                    wire:key="drawer-summary-{{ $hasSelected ? 'on' : 'off' }}"
-                    x-data
-                    x-show="true"
-                    x-transition:enter="transition ease-out duration-300"
-                    x-transition:enter-start="translate-y-2 opacity-0"
-                    x-transition:enter-end="translate-y-0 opacity-100"
-                    class="space-y-3"
-                >
-                    @if ($hasSelected)
-                        <div class="flex items-center justify-between text-sm">
-                            <span class="text-muted-foreground">
-                                Subtotal
-                                @if ($lineCount > 1)
-                                    <span class="text-xs">({{ $selectedCount }} item{{ $selectedCount === 1 ? '' : 's' }})</span>
-                                @endif
-                            </span>
-                            <span class="font-semibold text-brand">{{ Site::price($subtotal) }}</span>
-                        </div>
-                        <x-ui.button
-                            size="lg"
-                            class="w-full"
-                            :href="route('checkout')"
-                            wire:navigate
-                            x-on:click="open = false"
-                        >
-                            Proceed to checkout <x-lucide-arrow-right />
-                        </x-ui.button>
-                    @else
-                        <p class="flex items-center justify-center gap-2 text-sm text-muted-foreground">
-                            <x-lucide-circle-check class="size-4 text-brand" />
-                            Select items to see the order summary
-                        </p>
-                    @endif
+                @if ($hasSelected)
+                    <div class="flex items-center justify-between gap-4 text-sm">
+                        <span class="text-muted-foreground">
+                            Subtotal
+                            @if ($lineCount > 1)
+                                <span class="text-xs">({{ $selectedCount }} item{{ $selectedCount === 1 ? '' : 's' }})</span>
+                            @endif
+                        </span>
+                        <span
+                            wire:ignore
+                            class="font-semibold tabular-nums text-brand"
+                            x-data="priceCounter({{ (float) $subtotal }}, @js($currency))"
+                            data-price-amount="{{ (float) $subtotal }}"
+                            x-text="display"
+                        >{{ Site::price($subtotal) }}</span>
+                    </div>
                     <x-ui.button
-                        variant="outline"
+                        size="lg"
                         class="w-full"
-                        :href="route('cart')"
+                        :href="route('checkout')"
                         wire:navigate
                         x-on:click="open = false"
                     >
-                        View cart
+                        Proceed to checkout <x-lucide-arrow-right />
                     </x-ui.button>
-                </div>
+                @else
+                    <p class="flex items-center justify-center gap-2 text-sm text-muted-foreground">
+                        <x-lucide-circle-check class="size-4 text-brand" />
+                        Select items to see the order summary
+                    </p>
+                @endif
+                <x-ui.button
+                    variant="outline"
+                    class="w-full"
+                    :href="route('cart')"
+                    wire:navigate
+                    x-on:click="open = false"
+                >
+                    View cart
+                </x-ui.button>
             @endif
             <x-ui.button
                 variant="ghost"

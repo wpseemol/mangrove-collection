@@ -4,6 +4,7 @@ import carousel from './storefront/carousel'
 import cartDrawer from './storefront/cart-drawer'
 import cartSummary from './storefront/cart-summary'
 import contactForm from './storefront/contact-form'
+import priceCounter from './storefront/price-counter'
 import productDetail from './storefront/product-detail'
 import productGallery from './storefront/product-gallery'
 import productSlider from './storefront/product-slider'
@@ -17,6 +18,7 @@ window.toast = toast
 Alpine.data('carousel', carousel)
 Alpine.data('cartSummary', cartSummary)
 Alpine.data('contactForm', contactForm)
+Alpine.data('priceCounter', priceCounter)
 Alpine.data('productDetail', productDetail)
 Alpine.data('productGallery', productGallery)
 Alpine.data('productSlider', productSlider)
