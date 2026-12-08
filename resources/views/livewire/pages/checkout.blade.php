@@ -6,6 +6,7 @@
     $newAddress = \App\Livewire\Pages\Checkout::NEW_ADDRESS;
     $freeShipping = $quote['free_shipping'];
     $currency = Site::currencySymbol();
+    $checkoutItemCount = array_sum(array_column($items, 'quantity'));
 @endphp
 
 <div>
@@ -191,9 +192,16 @@
                 </div>
 
                 <aside class="h-fit space-y-5 rounded-2xl border bg-card p-6 lg:sticky lg:top-32">
-                    <h2 class="font-heading text-xl font-semibold text-foreground">Your order</h2>
-                    {{-- ~3 lines visible; scroll when the cart has more. --}}
-                    <ul class="max-h-[23rem] space-y-4 overflow-y-auto overscroll-contain pt-2 pr-1">
+                    <div class="flex items-baseline justify-between gap-3">
+                        <h2 class="font-heading text-xl font-semibold text-foreground">Your order</h2>
+                        @if ($checkoutItemCount > 0)
+                            <p class="text-sm text-muted-foreground tabular-nums">
+                                {{ $checkoutItemCount }} item{{ $checkoutItemCount === 1 ? '' : 's' }}
+                            </p>
+                        @endif
+                    </div>
+                    {{-- ~3 lines visible; scroll without a visible scrollbar. --}}
+                    <ul class="no-scrollbar max-h-[23rem] space-y-4 overflow-y-auto overscroll-contain pt-2">
                         @foreach ($items as $item)
                             @php
                                 $lineTotal = round((float) $item['price'] * (int) $item['quantity'], 2);

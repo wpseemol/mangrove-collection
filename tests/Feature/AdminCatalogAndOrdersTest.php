@@ -33,6 +33,7 @@ class AdminCatalogAndOrdersTest extends TestCase
             'category_id' => $category->id,
             'name' => 'Nakshi Kantha',
             'status' => 'published',
+            'shipping_cost' => 35.5,
             'tags' => ['handmade'],
             'images' => [['url' => 'https://cdn.example.com/1.jpg']],
             'variants' => [
@@ -43,6 +44,7 @@ class AdminCatalogAndOrdersTest extends TestCase
             ->assertCreated()
             ->assertJsonPath('data.slug', 'nakshi-kantha')
             ->assertJsonPath('data.price', 2200)
+            ->assertJsonPath('data.shipping_cost', 35.5)
             ->assertJsonCount(2, 'data.variants')
             ->assertJsonCount(1, 'data.images');
 
@@ -50,6 +52,7 @@ class AdminCatalogAndOrdersTest extends TestCase
         $small = collect($response->json('data.variants'))->firstWhere('title', 'Small');
 
         $this->putJson("/api/v1/admin/products/{$productId}", [
+            'shipping_cost' => null,
             'variants' => [
                 ['id' => $small['id'], 'title' => 'Small', 'price' => 1300, 'stock' => 4, 'sku' => 'NK-S'],
             ],
@@ -58,7 +61,8 @@ class AdminCatalogAndOrdersTest extends TestCase
             ->assertJsonCount(1, 'data.variants')
             ->assertJsonPath('data.variants.0.id', $small['id'])
             ->assertJsonPath('data.variants.0.is_default', true)
-            ->assertJsonPath('data.price', 1300);
+            ->assertJsonPath('data.price', 1300)
+            ->assertJsonPath('data.shipping_cost', null);
 
         $this->getJson('/api/v1/products/nakshi-kantha')->assertOk();
     }

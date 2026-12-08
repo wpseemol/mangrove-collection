@@ -17,6 +17,9 @@ class CartService
 
     public const SESSION_SELECTED_KEY = 'cart.selected';
 
+    /** Applied storefront coupon code shared between the cart page and checkout. */
+    public const SESSION_COUPON_KEY = 'cart.coupon';
+
     public const MAX_QUANTITY = 100;
 
     public const MAX_LINES = 50;

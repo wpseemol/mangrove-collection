@@ -82,6 +82,27 @@
                             </div>
                         @endif
 
+                        <div class="mt-5 flex gap-2">
+                            <x-ui.input
+                                wire:model="coupon"
+                                placeholder="Coupon code"
+                                class="flex-1"
+                                :invalid="$errors->has('coupon')"
+                                x-on:keydown.enter.prevent="$wire.applyCoupon()"
+                            />
+                            @if ($appliedCoupon)
+                                <x-ui.button type="button" variant="outline" wire:click="clearCoupon">Remove</x-ui.button>
+                            @else
+                                <x-ui.button type="button" variant="outline" wire:click="applyCoupon">Apply</x-ui.button>
+                            @endif
+                        </div>
+                        @error('coupon')
+                            <p class="-mt-3 text-xs text-destructive">{{ $message }}</p>
+                        @enderror
+                        @if ($appliedCoupon)
+                            <p class="-mt-3 text-xs text-brand">Coupon {{ $appliedCoupon }} applied</p>
+                        @endif
+
                         <div class="mt-5 space-y-2 text-sm">
                             <div class="flex justify-between gap-4">
                                 <span class="text-muted-foreground">
@@ -99,23 +120,47 @@
                                     >{{ Site::price($subtotal) }}</span>
                                 </span>
                             </div>
-                            <div class="flex justify-between">
+                            <div class="flex justify-between gap-4">
                                 <span class="text-muted-foreground">Delivery</span>
-                                <span class="text-muted-foreground">Calculated at checkout</span>
+                                @if ($freeShipping || $shippingCost <= 0)
+                                    <span class="font-medium text-foreground">Free</span>
+                                @else
+                                    <span data-price-amount="{{ (float) $shippingCost }}">
+                                        <span
+                                            wire:ignore
+                                            class="font-medium tabular-nums text-foreground"
+                                            x-data="priceCounter({{ (float) $shippingCost }}, @js($currency))"
+                                            x-text="display"
+                                        >{{ Site::price($shippingCost) }}</span>
+                                    </span>
+                                @endif
                             </div>
+                            @if ($discount > 0)
+                                <div class="flex justify-between gap-4 text-brand">
+                                    <span>Coupon</span>
+                                    <span data-price-amount="{{ (float) $discount }}">
+                                        <span
+                                            wire:ignore
+                                            class="tabular-nums"
+                                            x-data="priceCounter({{ (float) $discount }}, @js($currency))"
+                                            x-text="'- ' + display"
+                                        >- {{ Site::price($discount) }}</span>
+                                    </span>
+                                </div>
+                            @endif
                         </div>
 
                         <x-ui.separator class="my-5" />
 
                         <div class="flex justify-between gap-4 text-base font-semibold text-foreground">
                             <span>Estimated total</span>
-                            <span data-price-amount="{{ (float) $subtotal }}">
+                            <span data-price-amount="{{ (float) $total }}" class="text-brand">
                                 <span
                                     wire:ignore
                                     class="tabular-nums text-brand"
-                                    x-data="priceCounter({{ (float) $subtotal }}, @js($currency))"
+                                    x-data="priceCounter({{ (float) $total }}, @js($currency))"
                                     x-text="display"
-                                >{{ Site::price($subtotal) }}</span>
+                                >{{ Site::price($total) }}</span>
                             </span>
                         </div>
 

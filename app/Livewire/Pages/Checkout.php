@@ -74,6 +74,7 @@ class Checkout extends Component
         }
 
         $this->syncQuantities($cart);
+        $this->restoreCoupon($cart);
 
         if ($user = auth()->user()) {
             $this->address = [...$this->address, 'name' => (string) $user->name, 'email' => (string) $user->email, 'phone' => (string) $user->phone];
@@ -112,21 +113,19 @@ class Checkout extends Component
         try {
             $applied = $coupons->apply($this->coupon, $cart->selectedSubtotal());
         } catch (ValidationException $e) {
-            $this->appliedCoupon = null;
+            $this->forgetCoupon();
             $this->setErrorBag($e->errors());
 
             return;
         }
 
-        $this->coupon = $applied['code'];
-        $this->appliedCoupon = $applied['code'];
+        $this->rememberCoupon($applied['code']);
         $this->dispatch('toast', type: 'success', message: 'Coupon applied.');
     }
 
     public function clearCoupon(): void
     {
-        $this->coupon = '';
-        $this->appliedCoupon = null;
+        $this->forgetCoupon();
         $this->resetErrorBag('coupon');
     }
 
@@ -305,6 +304,7 @@ class Checkout extends Component
 
         session()->put(self::LAST_ORDER_KEY, ['id' => $order->id, 'order_number' => $order->order_number]);
         $cart->removeSelected();
+        $this->forgetCoupon();
 
         $this->dispatch('cart-updated', count: $cart->count(), subtotal: Site::price($cart->subtotal()));
         $this->redirectRoute('order-success', ['number' => $order->order_number], navigate: true);
@@ -364,6 +364,39 @@ class Checkout extends Component
         $this->quantities = array_column($cart->selectedItems(), 'quantity', 'variant_id');
     }
 
+    protected function restoreCoupon(CartService $cart): void
+    {
+        $code = session(CartService::SESSION_COUPON_KEY);
+
+        if (! is_string($code) || $code === '' || ! $cart->hasSelectedItems()) {
+            return;
+        }
+
+        try {
+            $applied = app(CouponService::class)->apply($code, $cart->selectedSubtotal());
+        } catch (ValidationException) {
+            $this->forgetCoupon();
+
+            return;
+        }
+
+        $this->rememberCoupon($applied['code']);
+    }
+
+    protected function rememberCoupon(string $code): void
+    {
+        $this->coupon = $code;
+        $this->appliedCoupon = $code;
+        session([CartService::SESSION_COUPON_KEY => $code]);
+    }
+
+    protected function forgetCoupon(): void
+    {
+        $this->coupon = '';
+        $this->appliedCoupon = null;
+        session()->forget(CartService::SESSION_COUPON_KEY);
+    }
+
     protected function afterCartChange(CartService $cart): void
     {
         $this->syncQuantities($cart);
@@ -374,7 +407,7 @@ class Checkout extends Component
             try {
                 app(CouponService::class)->apply($this->appliedCoupon, $cart->selectedSubtotal());
             } catch (ValidationException) {
-                $this->clearCoupon();
+                $this->forgetCoupon();
             }
         }
     }

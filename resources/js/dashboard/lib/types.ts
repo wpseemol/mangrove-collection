@@ -101,6 +101,8 @@ export type Product = {
   category: Pick<Category, 'id' | 'name' | 'slug'> | null
   unit: string | null
   size: string | null
+  /** Per-unit extra delivery on top of global shipping methods; null = global only. */
+  shipping_cost: number | null
   currency: string
   price: number | null
   compare_price: number | null

@@ -3,15 +3,22 @@
 namespace App\Livewire\Pages;
 
 use App\Services\CartService;
+use App\Services\CouponService;
+use App\Services\OrderService;
 use App\Support\Seo;
 use App\Support\Site;
 use Illuminate\Contracts\View\View;
+use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 
 class Cart extends Component
 {
     /** @var array<int|string, int> Quantity per variant id, bound to the steppers. */
     public array $quantities = [];
+
+    public string $coupon = '';
+
+    public ?string $appliedCoupon = null;
 
     public function mount(CartService $cart): void
     {
@@ -27,6 +34,7 @@ class Cart extends Component
         }
 
         $this->syncQuantities($cart);
+        $this->restoreCoupon($cart);
     }
 
     public function updatedQuantities(mixed $quantity, int|string $variantId): void
@@ -36,21 +44,25 @@ class Cart extends Component
 
         $this->syncQuantities($cart);
         $this->cartUpdated($cart);
+        $this->revalidateCoupon($cart);
     }
 
     public function toggleSelected(int $variantId, CartService $cart): void
     {
         $cart->toggleSelected($variantId);
+        $this->revalidateCoupon($cart);
     }
 
     public function selectAll(CartService $cart): void
     {
         $cart->selectAll();
+        $this->revalidateCoupon($cart);
     }
 
     public function deselectAll(CartService $cart): void
     {
         $cart->deselectAll();
+        $this->clearCoupon();
     }
 
     public function remove(int $variantId, CartService $cart): void
@@ -59,6 +71,7 @@ class Cart extends Component
 
         $this->syncQuantities($cart);
         $this->cartUpdated($cart);
+        $this->revalidateCoupon($cart);
     }
 
     public function clear(CartService $cart): void
@@ -67,6 +80,30 @@ class Cart extends Component
 
         $this->syncQuantities($cart);
         $this->cartUpdated($cart);
+        $this->clearCoupon();
+    }
+
+    public function applyCoupon(CouponService $coupons, CartService $cart): void
+    {
+        $this->resetErrorBag('coupon');
+
+        try {
+            $applied = $coupons->apply($this->coupon, $cart->selectedSubtotal());
+        } catch (ValidationException $e) {
+            $this->forgetCoupon();
+            $this->setErrorBag($e->errors());
+
+            return;
+        }
+
+        $this->rememberCoupon($applied['code']);
+        $this->dispatch('toast', type: 'success', message: 'Coupon applied.');
+    }
+
+    public function clearCoupon(): void
+    {
+        $this->forgetCoupon();
+        $this->resetErrorBag('coupon');
     }
 
     protected function syncQuantities(CartService $cart): void
@@ -79,11 +116,99 @@ class Cart extends Component
         $this->dispatch('cart-updated', count: $cart->count(), subtotal: Site::price($cart->subtotal()));
     }
 
+    protected function restoreCoupon(CartService $cart): void
+    {
+        $code = session(CartService::SESSION_COUPON_KEY);
+
+        if (! is_string($code) || $code === '' || ! $cart->hasSelectedItems()) {
+            return;
+        }
+
+        try {
+            $applied = app(CouponService::class)->apply($code, $cart->selectedSubtotal());
+        } catch (ValidationException) {
+            $this->forgetCoupon();
+
+            return;
+        }
+
+        $this->rememberCoupon($applied['code']);
+    }
+
+    protected function revalidateCoupon(CartService $cart): void
+    {
+        if (! $this->appliedCoupon) {
+            return;
+        }
+
+        if (! $cart->hasSelectedItems()) {
+            $this->forgetCoupon();
+
+            return;
+        }
+
+        try {
+            app(CouponService::class)->apply($this->appliedCoupon, $cart->selectedSubtotal());
+        } catch (ValidationException) {
+            $this->forgetCoupon();
+        }
+    }
+
+    protected function rememberCoupon(string $code): void
+    {
+        $this->coupon = $code;
+        $this->appliedCoupon = $code;
+        session([CartService::SESSION_COUPON_KEY => $code]);
+    }
+
+    protected function forgetCoupon(): void
+    {
+        $this->coupon = '';
+        $this->appliedCoupon = null;
+        session()->forget(CartService::SESSION_COUPON_KEY);
+    }
+
+    /**
+     * Selected-line quote: catalog subtotal and estimated delivery for the default shipping method.
+     *
+     * @return array{subtotal: float, shipping: float, free_shipping: bool}
+     */
+    protected function estimate(CartService $cart): array
+    {
+        if (! $cart->hasSelectedItems()) {
+            return ['subtotal' => 0.0, 'shipping' => 0.0, 'free_shipping' => false];
+        }
+
+        $quote = app(OrderService::class)->quote($cart->checkoutItems());
+        $shipping = (float) ($quote['shipping'][0]['cost'] ?? 0);
+
+        return [
+            'subtotal' => (float) $quote['subtotal'],
+            'shipping' => $shipping,
+            'free_shipping' => (bool) $quote['free_shipping'],
+        ];
+    }
+
+    protected function discountAmount(float $subtotal): float
+    {
+        if (! $this->appliedCoupon) {
+            return 0.0;
+        }
+
+        try {
+            return app(CouponService::class)->apply($this->appliedCoupon, $subtotal)['discount'];
+        } catch (ValidationException) {
+            return 0.0;
+        }
+    }
+
     public function render(): View
     {
         $cart = app(CartService::class);
         $selectedIds = $cart->selectedIds();
-        $selectedSubtotal = $cart->selectedSubtotal();
+        $estimate = $this->estimate($cart);
+        $discount = $this->discountAmount($estimate['subtotal']);
+        $total = round($estimate['subtotal'] + $estimate['shipping'] - $discount, 2);
 
         return view('livewire.pages.cart', [
             'items' => $cart->items(),
@@ -92,7 +217,11 @@ class Cart extends Component
             'selectedCount' => $cart->selectedCount(),
             'selectedLineCount' => count($selectedIds),
             'hasSelected' => $cart->hasSelectedItems(),
-            'subtotal' => $selectedSubtotal,
+            'subtotal' => $estimate['subtotal'],
+            'shippingCost' => $estimate['shipping'],
+            'freeShipping' => $estimate['free_shipping'],
+            'discount' => $discount,
+            'total' => $total,
             'threshold' => Site::setting('free_shipping_threshold'),
         ])->layout('layouts::app', [
             'seo' => Seo::make('Your cart', 'Review the products in your Mangrove Collection cart and continue to checkout.')

@@ -39,6 +39,7 @@ type Draft = {
   category_id: string
   unit: string
   size: string
+  shipping_cost: string
   short_description: string
   description: string
   thumbnail: string
@@ -60,6 +61,7 @@ const newDraft = (): Draft => ({
   category_id: '',
   unit: '',
   size: '',
+  shipping_cost: '',
   short_description: '',
   description: '',
   thumbnail: '',
@@ -95,6 +97,7 @@ const toDraft = (product: Product): Draft => {
     category_id: product.category ? String(product.category.id) : '',
     unit: product.unit ?? '',
     size: product.size ?? '',
+    shipping_cost: product.shipping_cost != null ? String(product.shipping_cost) : '',
     short_description: product.short_description ?? '',
     description: product.description ?? '',
     thumbnail: product.thumbnail ?? '',
@@ -121,6 +124,7 @@ function toPayload(draft: Draft) {
     slug: orNull(draft.slug),
     unit: orNull(draft.unit),
     size: orNull(draft.size),
+    shipping_cost: numberOrNull(draft.shipping_cost),
     short_description: orNull(draft.short_description),
     description: orNull(draft.description),
     thumbnail: draft.thumbnail || draft.images[0]?.url || null,
@@ -492,6 +496,24 @@ function ProductForm({ product, initial }: { product?: Product; initial: Draft }
                 <Input id="size" value={draft.size} onChange={(e) => set('size', e.target.value)} placeholder="500 g" />
               </FormField>
             </div>
+            <FormField
+              id="shipping_cost"
+              label="Additional delivery charge"
+              hint={<Optional />}
+              error={error?.field('shipping_cost')}
+              description="Leave empty to use global delivery methods only. Enter an amount to add that charge per unit on top of the method rate."
+            >
+              <Input
+                id="shipping_cost"
+                type="number"
+                min={0}
+                step="0.01"
+                inputMode="decimal"
+                value={draft.shipping_cost}
+                onChange={(e) => set('shipping_cost', e.target.value)}
+                placeholder="Use global delivery"
+              />
+            </FormField>
             <FormField
               id="tags"
               label="Tags"

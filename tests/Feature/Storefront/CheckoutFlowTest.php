@@ -107,6 +107,50 @@ class CheckoutFlowTest extends TestCase
         $this->assertFalse($cart->hasSelectedItems());
     }
 
+    public function test_cart_page_shows_delivery_coupon_and_estimated_total(): void
+    {
+        $this->variant->product->update(['shipping_cost' => 20]);
+        app(SettingsService::class)->update([
+            'coupon_code' => 'SAVE10',
+            'coupon_type' => 'percent',
+            'coupon_value' => 10,
+        ]);
+        app(CartService::class)->add($this->variant->id, 2);
+
+        // Subtotal 500 + method 80 + extra 40 = 620 delivery; with 10% coupon discount 50 → 570.
+        Livewire::test(Cart::class)
+            ->assertSee('Order summary')
+            ->assertSee('Coupon code')
+            ->assertSee('500.00 ৳')
+            ->assertSee('120.00 ৳')
+            ->assertSee('620.00 ৳')
+            ->set('coupon', 'SAVE10')
+            ->call('applyCoupon')
+            ->assertHasNoErrors()
+            ->assertSet('appliedCoupon', 'SAVE10')
+            ->assertSee('- 50.00 ৳')
+            ->assertSee('570.00 ৳');
+
+        $this->assertSame('SAVE10', session(CartService::SESSION_COUPON_KEY));
+
+        Livewire::test(Checkout::class)
+            ->assertSet('appliedCoupon', 'SAVE10')
+            ->assertSee('Coupon SAVE10 applied');
+    }
+
+    public function test_cart_drawer_does_not_show_delivery_or_coupon(): void
+    {
+        app(CartService::class)->add($this->variant->id, 2);
+
+        Livewire::test(CartManager::class)
+            ->assertSee('Your cart')
+            ->assertSee('Subtotal')
+            ->assertSee('500.00 ৳')
+            ->assertDontSee('Coupon code')
+            ->assertDontSee('Estimated total')
+            ->assertDontSee('Delivery');
+    }
+
     public function test_checkout_orders_only_selected_items_and_keeps_the_rest(): void
     {
         $kept = Product::factory()->withVariant(100, 5)->create(['name' => 'Golda Prawn'])->variants->first();
