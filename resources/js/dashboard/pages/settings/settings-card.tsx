@@ -14,7 +14,7 @@ const SECRET_MASK = '********'
 const CREDENTIAL_UNLOCK_SECONDS = 60
 
 /** True only when the server already has credential values — empty first-time forms stay editable. */
-export function hasSavedCredentials(card: CardDef, initial: Draft): boolean {
+function hasSavedCredentials(card: CardDef, initial: Draft): boolean {
   if (!card.lockCredentials) {
     return false
   }
@@ -70,18 +70,20 @@ export function SettingsCard({
   const [unlocked, setUnlocked] = useState(false)
   const [asking, setAsking] = useState(false)
   const [revealedSecret, setRevealedSecret] = useState<string | null>(null)
+  const [credentialsEpoch, setCredentialsEpoch] = useState(initial)
 
-  const visibleFields = useMemo(() => openFields(card), [card])
-  const lockedFields = useMemo(() => credentialFields(card), [card])
-  const secretField = useMemo(() => card.fields.find((field) => field.kind === 'secret'), [card.fields])
-
-  // After a save that stores credentials for the first time, fold them away again.
-  useEffect(() => {
+  // After a save that stores credentials, fold them away again (adjust state while rendering).
+  if (initial !== credentialsEpoch) {
+    setCredentialsEpoch(initial)
     if (saved) {
       setUnlocked(false)
       setRevealedSecret(null)
     }
-  }, [saved, initial])
+  }
+
+  const visibleFields = useMemo(() => openFields(card), [card])
+  const lockedFields = useMemo(() => credentialFields(card), [card])
+  const secretField = useMemo(() => card.fields.find((field) => field.kind === 'secret'), [card.fields])
 
   useEffect(() => {
     if (!saved || !unlocked) {

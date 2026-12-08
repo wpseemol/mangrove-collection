@@ -213,19 +213,17 @@ function SecretField({
   const [asking, setAsking] = useState(false)
   // The decrypted saved value; shown in place of the mask but never put in the draft, so it is not re-sent.
   const [revealed, setRevealed] = useState<string | null>(null)
+  const [syncedSecret, setSyncedSecret] = useState(revealedSecret)
   const stored = value === SECRET_MASK
   const showingSaved = stored && revealed !== null
 
-  useEffect(() => {
-    if (revealedSecret === undefined) {
-      return
-    }
-
+  if (revealedSecret !== undefined && revealedSecret !== syncedSecret) {
+    setSyncedSecret(revealedSecret)
     setRevealed(revealedSecret)
     if (revealedSecret !== null) {
       setVisible(true)
     }
-  }, [revealedSecret])
+  }
 
   useEffect(() => {
     if (!showingSaved || revealedSecret !== undefined) return

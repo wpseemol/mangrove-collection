@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -27,12 +27,14 @@ type TablePrintDialogProps = {
 
 export function TablePrintDialog({ open, onOpenChange, orderIds }: TablePrintDialogProps) {
   const [cols, setCols] = useState<TablePrintColumn[]>(defaultTablePrintColumns)
+  const [wasOpen, setWasOpen] = useState(open)
 
-  useEffect(() => {
+  if (open !== wasOpen) {
+    setWasOpen(open)
     if (open) {
       setCols(loadTablePrintColumns())
     }
-  }, [open])
+  }
 
   const toggle = (key: TablePrintColumn, on: boolean) => {
     setCols((current) => {
