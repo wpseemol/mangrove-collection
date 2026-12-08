@@ -1,20 +1,21 @@
 /**
  * Mini-cart sheet Alpine component.
+ * Pass Livewire's entangled `open` from Blade so Alpine's interceptor can bind it:
+ *
+ *   x-data="cartDrawerPanel($wire.entangle('open'))"
+ *
  * Opens when Livewire sets `open` (cart-add / cart-open); auto-closes after a
  * short delay unless the pointer is over the drawer.
  */
 const AUTO_CLOSE_MS = 4500
 
-export default function cartDrawerPanel() {
+export default function cartDrawerPanel(open) {
     return {
-        open: false,
+        open,
         timer: null,
         hovering: false,
 
         init() {
-            // Keep Alpine `open` in sync with Livewire CartManager::$open
-            this.open = this.$wire.$entangle('open')
-
             this.$watch('open', (value) => {
                 this.$store.cartDrawer.open = Boolean(value)
 

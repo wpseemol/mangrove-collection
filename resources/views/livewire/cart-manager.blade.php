@@ -6,7 +6,7 @@
     $currency = Site::currencySymbol();
 @endphp
 
-<div x-data="cartDrawerPanel">
+<div x-data="cartDrawerPanel($wire.entangle('open'))">
     <x-ui.sheet model="open" side="right" class="w-full gap-0 p-0 sm:max-w-md">
         <div
             class="flex h-full min-h-0 flex-col"
