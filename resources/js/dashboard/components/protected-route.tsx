@@ -2,6 +2,7 @@ import { Loader2, RefreshCw, ServerCrash } from 'lucide-react'
 import { Navigate, Outlet, useLocation } from 'react-router'
 
 import { Button } from '@/components/ui/button'
+import { STOREFRONT_URL } from '@/lib/config'
 import { useSession } from '@/lib/queries'
 import { isStaff } from '@/lib/types'
 import { useAppSelector } from '@/stores/hooks'
@@ -34,7 +35,18 @@ export function ProtectedRoute() {
     )
   }
 
-  // Signed out, session expired, or a customer account: the login page explains which.
+  // Customer session on the shared cookie: send them to the storefront account, not staff login.
+  if (user && !isStaff(user)) {
+    window.location.replace(`${STOREFRONT_URL}/account`)
+
+    return (
+      <div className="flex min-h-svh items-center justify-center">
+        <Loader2 className="size-8 animate-spin text-primary" />
+      </div>
+    )
+  }
+
+  // Signed out or session expired: staff sign-in.
   if (!isStaff(user)) {
     return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />
   }

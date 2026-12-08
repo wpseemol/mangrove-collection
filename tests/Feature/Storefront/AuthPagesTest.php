@@ -129,6 +129,27 @@ class AuthPagesTest extends TestCase
             ->assertRedirect(route('dashboard'));
     }
 
+    public function test_customers_visiting_the_dashboard_are_sent_to_their_account(): void
+    {
+        $customer = User::factory()->create();
+
+        $this->actingAs($customer)
+            ->get('/dashboard')
+            ->assertRedirect(route('account'));
+
+        $this->actingAs($customer)
+            ->get('/dashboard/orders')
+            ->assertRedirect(route('account'));
+    }
+
+    public function test_staff_can_open_the_dashboard_shell(): void
+    {
+        $this->actingAs(User::factory()->manager()->create())
+            ->get('/dashboard')
+            ->assertOk()
+            ->assertSee('Dashboard |', false);
+    }
+
     public function test_password_login_switch_hides_the_form_but_keeps_staff_access(): void
     {
         app(SettingsService::class)->update(['password_login_enabled' => false]);
