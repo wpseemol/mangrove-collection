@@ -71,7 +71,7 @@
             @endif
         </div>
 
-        <div class="mt-auto space-y-3 border-t bg-popover p-4" data-price-amount="{{ $subtotal }}">
+        <div class="mt-auto space-y-3 border-t bg-popover p-4">
             @if ($items)
                 @if ($hasSelected)
                     <div class="flex items-center justify-between gap-4 text-sm">
@@ -81,13 +81,14 @@
                                 <span class="text-xs">({{ $selectedCount }} item{{ $selectedCount === 1 ? '' : 's' }})</span>
                             @endif
                         </span>
-                        <span
-                            wire:ignore
-                            class="font-semibold tabular-nums text-brand"
-                            x-data="priceCounter({{ (float) $subtotal }}, @js($currency))"
-                            data-price-amount="{{ (float) $subtotal }}"
-                            x-text="display"
-                        >{{ Site::price($subtotal) }}</span>
+                        <span data-price-amount="{{ (float) $subtotal }}">
+                            <span
+                                wire:ignore
+                                class="font-semibold tabular-nums text-brand"
+                                x-data="priceCounter({{ (float) $subtotal }}, @js($currency))"
+                                x-text="display"
+                            >{{ Site::price($subtotal) }}</span>
+                        </span>
                     </div>
                     <x-ui.button
                         size="lg"
