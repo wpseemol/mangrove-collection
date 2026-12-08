@@ -24,12 +24,14 @@ Every push to `main` (or **Actions > Deploy > Run workflow**) runs [`deploy.yml`
    secrets (`APP_URL` is always set to `SITE_URL`, `APP_DEBUG=false`).
 3. **Package:** a zip with the code, `vendor/` and `public/build`. Tests, sources, `node_modules` and uploaded
    files are not included.
-4. **Upload:** [`scripts/deploy/ftp-deploy.sh`](scripts/deploy/ftp-deploy.sh) uploads the zip and a one-shot
-   receiver over FTP, then calls the receiver once over HTTPS.
+4. **Upload:** [`scripts/deploy/ftp-deploy.sh`](scripts/deploy/ftp-deploy.sh) snapshots the zip, uploads it
+   with curl (lftp as fallback) and a one-shot receiver over FTP, then calls the receiver once over HTTPS.
+   The live site is not changed during this step.
 5. **Activate:** [`scripts/deploy/receiver.php`](scripts/deploy/receiver.php) extracts to a staging folder first
-   (a broken upload never touches the live site), replaces the old files, keeps `storage/`, `public/uploads/`
-   and the cPanel PHP handler, then runs `migrate --force`, `db:seed --force`, `storage:link` and `optimize`.
-   It deletes itself and the zip whatever the outcome.
+   (a broken upload never touches the live site). It briefly serves a static maintenance page, replaces the old
+   code and `public/build`, keeps `storage/`, `public/uploads/` and the cPanel PHP handler, then runs
+   `migrate --force`, `db:seed --force`, `storage:link` and `optimize`, and lifts maintenance. It deletes
+   itself and the zip whatever the outcome.
 6. **Check:** the workflow requests `/api-health` and fails if it is not `200`.
 
 Deploys are serialized (`concurrency: deploy-production`), so two pushes never overlap.
@@ -141,6 +143,8 @@ After editing `.env` by hand on the server, run `php artisan optimize` (the conf
 | --- | --- |
 | Workflow stops at **Missing secret** | `APP_KEY`, `DB_DATABASE`, `DB_USERNAME` or `DB_PASSWORD` is empty. Add it as a repository secret |
 | **FTP upload failed** | Wrong `FTP_HOST`, `FTP_USERNAME` or `FTP_PASSWORD`, or the account is read-only |
+| **`file size increased during transfer`** | lftp saw the local zip change mid-upload. This is an FTP transfer issue, not existing files in `public_html`. The hardened script snapshots the zip and uploads with curl (then retries via lftp). Re-run the workflow |
+| Site stuck on “We are updating the site” | Activate failed after the file swap. Re-run the deploy, or remove `.deploy-maintenance.html` and restore the root `.htaccess` that rewrites into `public/` |
 | **Site document root not found** | `SITE_URL` did not serve a file uploaded to the expected folder. Check `FTP_APP_DIR` and that the domain's document root is that folder |
 | **PHP x.y on the site domain** | The domain runs PHP older than 8.3, or an extension is missing. Fix it in MultiPHP Manager / Select PHP Version |
 | **Health check failed** | Open the site and `storage/logs/laravel.log`. Usually a wrong `DB_*` value or a missing PHP extension |

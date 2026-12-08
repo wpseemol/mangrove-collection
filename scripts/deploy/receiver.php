@@ -7,8 +7,9 @@
  * whatever the outcome.
  *
  * The zip is extracted into a staging folder first, so a broken upload never
- * touches the live site. Only then are the old files removed (except the ones
- * the server owns) and the new ones moved in.
+ * touches the live site. Before the old files are removed (except storage,
+ * uploads and other kept paths), a static maintenance page is shown so visitors
+ * do not hit a half-swapped tree. Maintenance is lifted after optimize.
  *
  * Extraction uses ZipArchive when the zip extension is on, and otherwise a
  * built-in reader that only needs zlib.
@@ -18,9 +19,11 @@
  */
 
 declare(strict_types=1);
+use Illuminate\Contracts\Console\Kernel;
 
 const TOKEN = '__DEPLOY_TOKEN__';
 const ALWAYS_KEEP = ['.well-known', 'cgi-bin', '.user.ini', 'php.ini', 'error_log', '.ftpquota'];
+const MAINTENANCE_FILE = '.deploy-maintenance.html';
 
 $self = __FILE__;
 $zip = null;
@@ -40,7 +43,7 @@ register_shutdown_function(static function () use ($self, &$zip, &$staging): voi
 });
 
 if (strlen(TOKEN) < 32 || str_starts_with(TOKEN, '__')
-    || !hash_equals(TOKEN, (string) ($_SERVER['HTTP_X_DEPLOY_TOKEN'] ?? ''))) {
+    || ! hash_equals(TOKEN, (string) ($_SERVER['HTTP_X_DEPLOY_TOKEN'] ?? ''))) {
     http_response_code(404);
     exit;
 }
@@ -96,13 +99,13 @@ function removePath(string $path): void
 
 function clearDir(string $dir, array $keep): void
 {
-    if (!is_dir($dir)) {
+    if (! is_dir($dir)) {
         mkdir($dir, 0755, true);
 
         return;
     }
     foreach (scandir($dir) as $name) {
-        if ($name !== '.' && $name !== '..' && !in_array($name, $keep, true)) {
+        if ($name !== '.' && $name !== '..' && ! in_array($name, $keep, true)) {
             removePath("{$dir}/{$name}");
         }
     }
@@ -118,8 +121,9 @@ function moveInto(string $from, string $to): void
         }
         $src = "{$from}/{$name}";
         $dst = "{$to}/{$name}";
-        if (is_dir($src) && is_dir($dst) && !is_link($dst)) {
+        if (is_dir($src) && is_dir($dst) && ! is_link($dst)) {
             moveInto($src, $dst);
+
             continue;
         }
         if (file_exists($dst) || is_link($dst)) {
@@ -133,7 +137,7 @@ function moveInto(string $from, string $to): void
 // .htaccess; losing it silently drops the site back to the server's default PHP.
 function cpanelHandler(string $htaccess): string
 {
-    if (!is_file($htaccess)) {
+    if (! is_file($htaccess)) {
         return '';
     }
     preg_match('/#\s*php -- BEGIN cPanel-generated handler.*?#\s*php -- END cPanel-generated handler[^\n]*\n?/s', file_get_contents($htaccess), $m);
@@ -147,19 +151,99 @@ function restoreCpanelHandler(string $htaccess, string $block): void
         return;
     }
     $current = is_file($htaccess) ? file_get_contents($htaccess) : '';
-    if (!str_contains($current, 'cPanel-generated handler')) {
+    if (! str_contains($current, 'cPanel-generated handler')) {
         file_put_contents($htaccess, rtrim($current)."\n\n".$block);
     }
+}
+
+function writeMaintenancePage(string $path): void
+{
+    file_put_contents($path, <<<'HTML'
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="refresh" content="15">
+    <title>Updating</title>
+    <style>
+        body { margin: 0; min-height: 100vh; display: grid; place-items: center; font-family: system-ui, sans-serif; background: #f7f4ef; color: #1f2933; }
+        main { text-align: center; padding: 2rem; }
+        h1 { font-size: 1.5rem; margin: 0 0 0.5rem; }
+        p { margin: 0; color: #52606d; }
+    </style>
+</head>
+<body>
+    <main>
+        <h1>We are updating the site</h1>
+        <p>This usually takes less than a minute. Please refresh shortly.</p>
+    </main>
+</body>
+</html>
+HTML);
+}
+
+function writeRootHtaccess(string $path, string $handler, bool $maintenance): void
+{
+    $body = $maintenance
+        ? <<<'HTACCESS'
+Options -Indexes
+ServerSignature Off
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Always HTTPS (the session cookie is Secure-only in production).
+    RewriteCond %{HTTPS} !=on
+    RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+    # www -> apex.
+    RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
+    RewriteRule ^ https://%1%{REQUEST_URI} [L,R=301]
+
+    # Brief deploy window: keep visitors on a static page while files are swapped.
+    RewriteRule ^\.deploy-maintenance\.html$ - [L]
+    RewriteCond %{REQUEST_URI} !/deploy-[a-f0-9]+\.php$
+    RewriteRule ^ .deploy-maintenance.html [L]
+</IfModule>
+
+HTACCESS
+        : <<<'HTACCESS'
+Options -Indexes
+ServerSignature Off
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Always HTTPS (the session cookie is Secure-only in production).
+    RewriteCond %{HTTPS} !=on
+    RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+    # www -> apex.
+    RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
+    RewriteRule ^ https://%1%{REQUEST_URI} [L,R=301]
+
+    # Everything else is served from public/.
+    RewriteCond %{REQUEST_URI} !^/public/
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
+
+HTACCESS;
+
+    file_put_contents($path, $body);
+    restoreCpanelHandler($path, $handler);
 }
 
 /** True when the folder contains at least one real file (placeholder files such as .gitkeep don't count). */
 function hasFiles(string $dir): bool
 {
-    if (!is_dir($dir)) {
+    if (! is_dir($dir)) {
         return false;
     }
     foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS)) as $file) {
-        if ($file->isFile() && !in_array($file->getFilename(), ['.gitkeep', '.gitignore', '.htaccess'], true)) {
+        if ($file->isFile() && ! in_array($file->getFilename(), ['.gitkeep', '.gitignore', '.htaccess'], true)) {
             return true;
         }
     }
@@ -186,7 +270,7 @@ function extractZip(string $zip, string $to): void
 {
     mkdir($to, 0755, true);
     if (class_exists(ZipArchive::class)) {
-        $archive = new ZipArchive();
+        $archive = new ZipArchive;
         if ($archive->open($zip) === true) {
             $ok = $archive->extractTo($to);
             $archive->close();
@@ -269,6 +353,7 @@ function extractZipBuiltin(string $zip, string $to): void
         $path = "{$to}/{$name}";
         if (str_ends_with($name, '/')) {
             is_dir($path) || mkdir($path, 0755, true);
+
             continue;
         }
         ($e['flags'] & 1) === 0 || fail("encrypted file in zip: {$name}");
@@ -331,7 +416,7 @@ $target === 'app' || fail('unknown target');
 
 $missing = array_values(array_filter(
     ['pdo_mysql', 'mbstring', 'openssl', 'tokenizer', 'xml', 'dom', 'ctype', 'fileinfo', 'curl', 'gd'],
-    static fn (string $ext): bool => !extension_loaded($ext)
+    static fn (string $ext): bool => ! extension_loaded($ext)
 ));
 if (version_compare(PHP_VERSION, '8.3.0', '<') || $missing !== []) {
     fail('PHP '.PHP_VERSION.' on the site domain. Enable these extensions in cPanel > Select PHP Version: '
@@ -359,37 +444,14 @@ foreach (explode(',', (string) ($_POST['protect'] ?? '')) as $other) {
 
 echo "Replacing the old files in {$dirRel}/\n";
 $handler = cpanelHandler("{$dir}/public/.htaccess") ?: cpanelHandler("{$dir}/.htaccess");
-clearDir($dir, [...$keep, 'storage', 'public']);
+$maintenancePath = "{$dir}/".MAINTENANCE_FILE;
+writeMaintenancePage($maintenancePath);
+writeRootHtaccess("{$dir}/.htaccess", $handler, maintenance: true);
+// Keep the maintenance page and root rewrite rule while code/build files are cleared and moved.
+clearDir($dir, [...$keep, 'storage', 'public', '.htaccess', MAINTENANCE_FILE]);
 clearDir("{$dir}/public", [...$keep, 'uploads', 'storage']);
 moveInto($staging, $dir);
 restoreCpanelHandler("{$dir}/public/.htaccess", $handler);
-
-// Always written: the domain's document root is the app folder, so this sends every request into public/
-// (the source, logs and .env are never served) and forces HTTPS on the apex domain.
-// The receiver can't detect which folder is the document root because this same rule makes it look like public/.
-file_put_contents("{$dir}/.htaccess", <<<'HTACCESS'
-Options -Indexes
-ServerSignature Off
-
-<IfModule mod_rewrite.c>
-    RewriteEngine On
-
-    # Always HTTPS (the session cookie is Secure-only in production).
-    RewriteCond %{HTTPS} !=on
-    RewriteCond %{HTTP:X-Forwarded-Proto} !=https
-    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
-
-    # www -> apex.
-    RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
-    RewriteRule ^ https://%1%{REQUEST_URI} [L,R=301]
-
-    # Everything else is served from public/.
-    RewriteCond %{REQUEST_URI} !^/public/
-    RewriteRule ^(.*)$ public/$1 [L]
-</IfModule>
-
-HTACCESS);
-restoreCpanelHandler("{$dir}/.htaccess", $handler);
 
 foreach (['storage/app/public', 'storage/app/private', 'storage/framework/cache/data', 'storage/framework/sessions',
     'storage/framework/views', 'storage/logs', 'bootstrap/cache', 'public/uploads'] as $path) {
@@ -401,7 +463,7 @@ foreach (['storage/app/public', 'storage/app/private', 'storage/framework/cache/
 // Nothing is copied once the new folders contain files, and the old folders are left untouched.
 foreach ($legacyDirs as $legacy) {
     foreach (['storage/app/public', 'public/uploads'] as $path) {
-        if (is_dir("{$legacy}/{$path}") && realpath("{$legacy}/{$path}") !== realpath("{$dir}/{$path}") && !hasFiles("{$dir}/{$path}")) {
+        if (is_dir("{$legacy}/{$path}") && realpath("{$legacy}/{$path}") !== realpath("{$dir}/{$path}") && ! hasFiles("{$dir}/{$path}")) {
             echo "Copying {$path} from the old folder ".basename($legacy)."\n";
             copyTree("{$legacy}/{$path}", "{$dir}/{$path}");
         }
@@ -410,16 +472,16 @@ foreach ($legacyDirs as $legacy) {
 
 require "{$dir}/vendor/autoload.php";
 $app = require "{$dir}/bootstrap/app.php";
-$kernel = $app->make(Illuminate\Contracts\Console\Kernel::class);
+$kernel = $app->make(Kernel::class);
 
 $commands = [['migrate', ['--force' => true]], ['db:seed', ['--force' => true]]];
 // public/storage must be a symlink to storage/app/public: drop a broken link or an empty placeholder folder.
-if (is_link("{$dir}/public/storage") && !file_exists("{$dir}/public/storage")) {
+if (is_link("{$dir}/public/storage") && ! file_exists("{$dir}/public/storage")) {
     unlink("{$dir}/public/storage");
-} elseif (is_dir("{$dir}/public/storage") && !is_link("{$dir}/public/storage") && !hasFiles("{$dir}/public/storage")) {
+} elseif (is_dir("{$dir}/public/storage") && ! is_link("{$dir}/public/storage") && ! hasFiles("{$dir}/public/storage")) {
     removePath("{$dir}/public/storage");
 }
-if (!file_exists("{$dir}/public/storage")) {
+if (! file_exists("{$dir}/public/storage")) {
     $commands[] = ['storage:link', []];
 }
 $commands[] = ['optimize', []];
@@ -435,6 +497,14 @@ foreach ($commands as [$command, $args]) {
     if ($code !== 0 && $command !== 'storage:link') {
         fail("{$command} exited with {$code}");
     }
+}
+
+// Always written: the domain's document root is the app folder, so this sends every request into public/
+// (the source, logs and .env are never served) and forces HTTPS on the apex domain.
+// Lift maintenance only after migrate/optimize so visitors never hit a half-swapped tree.
+writeRootHtaccess("{$dir}/.htaccess", $handler, maintenance: false);
+if (is_file($maintenancePath)) {
+    @unlink($maintenancePath);
 }
 
 echo "OK: {$target} deployed\n";
