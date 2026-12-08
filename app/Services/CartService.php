@@ -184,10 +184,34 @@ class CartService
     {
         $items = $this->session->get(self::SESSION_KEY, []);
 
-        if (isset($items[$variantId])) {
-            $items[$variantId]['quantity'] = $this->clamp($quantity, $items[$variantId]['stock']);
-            $this->session->put(self::SESSION_KEY, $items);
+        if (! isset($items[$variantId])) {
+            return;
         }
+
+        // Always re-read catalog price/stock so UI tweaks cannot stick a fake unit price.
+        $variant = $this->buyableVariant($variantId);
+
+        if (! $variant || ! $variant->hasStockFor(1)) {
+            unset($items[$variantId]);
+            $this->session->put(self::SESSION_KEY, $items);
+            $this->pruneSelection();
+
+            return;
+        }
+
+        $product = $variant->product;
+
+        $items[$variantId] = [
+            ...$items[$variantId],
+            'slug' => $product->slug,
+            'name' => $product->name,
+            'image' => $product->thumbnail,
+            'price' => (float) $variant->price,
+            'stock' => $variant->stock,
+            'quantity' => $this->clamp($quantity, $variant->stock),
+        ];
+
+        $this->session->put(self::SESSION_KEY, $items);
     }
 
     public function remove(int $variantId): void

@@ -26,6 +26,7 @@ class OrderService
         protected SettingsService $settings,
         protected SmsService $sms,
         protected PaymentService $payments,
+        protected CouponService $coupons,
     ) {}
 
     /**
@@ -38,6 +39,7 @@ class OrderService
      *     transaction_id?: string|null,
      *     payment_sender_number?: string|null,
      *     customer_note?: string|null,
+     *     coupon?: string|null,
      * }  $data
      */
     public function place(array $data, ?User $user = null): Order
@@ -61,8 +63,14 @@ class OrderService
         $currency = (string) $this->settings->get('currency', 'BDT');
 
         $order = DB::transaction(function () use ($data, $user, $paymentMethod, $paymentAccount, $shippingMethod, $currency) {
+            // Catalog prices only — never trust client-supplied unit prices.
             ['lines' => $lines, 'subtotal' => $subtotal, 'extra_shipping' => $extraShipping] = $this->priceLines($data['items']);
             $shippingCost = $this->shippingCostFor($shippingMethod, $subtotal, $extraShipping);
+            $discount = 0.0;
+
+            if (filled($data['coupon'] ?? null)) {
+                $discount = $this->coupons->apply((string) $data['coupon'], $subtotal)['discount'];
+            }
 
             $order = $this->createOrder($lines, [
                 'order_number' => Order::generateOrderNumber(),
@@ -76,8 +84,8 @@ class OrderService
                 'currency' => $currency,
                 'subtotal' => $subtotal,
                 'shipping_cost' => $shippingCost,
-                'discount' => 0,
-                'total' => round($subtotal + $shippingCost, 2),
+                'discount' => $discount,
+                'total' => round($subtotal + $shippingCost - $discount, 2),
                 'payment_method' => $paymentMethod,
                 'payment_status' => PaymentStatus::Pending,
                 'status' => OrderStatus::Pending,

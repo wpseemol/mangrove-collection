@@ -8,6 +8,7 @@ use App\Http\Resources\ShippingMethodResource;
 use App\Models\ShippingMethod;
 use App\Services\CartService;
 use App\Services\CheckoutService;
+use App\Services\CouponService;
 use App\Services\OrderService;
 use App\Services\PaymentService;
 use App\Support\Resources;
@@ -45,6 +46,13 @@ class Checkout extends Component
 
     public string $note = '';
 
+    /** @var array<int|string, int> Quantity per variant id, bound to the steppers. */
+    public array $quantities = [];
+
+    public string $coupon = '';
+
+    public ?string $appliedCoupon = null;
+
     public function mount(CartService $cart): void
     {
         $removed = $cart->refresh();
@@ -65,6 +73,8 @@ class Checkout extends Component
             return;
         }
 
+        $this->syncQuantities($cart);
+
         if ($user = auth()->user()) {
             $this->address = [...$this->address, 'name' => (string) $user->name, 'email' => (string) $user->email, 'phone' => (string) $user->phone];
         }
@@ -76,6 +86,48 @@ class Checkout extends Component
             $this->address['latitude'] = $default['latitude'] ?? null;
             $this->address['longitude'] = $default['longitude'] ?? null;
         }
+    }
+
+    public function updatedQuantities(mixed $quantity, int|string $variantId): void
+    {
+        $cart = app(CartService::class);
+        $cart->setQuantity((int) $variantId, max(1, (int) $quantity));
+        $this->afterCartChange($cart);
+    }
+
+    public function removeItem(int $variantId, CartService $cart): void
+    {
+        $cart->remove($variantId);
+        $this->afterCartChange($cart);
+
+        if ($cart->isEmpty() || ! $cart->hasSelectedItems()) {
+            $this->redirectRoute('cart', navigate: true);
+        }
+    }
+
+    public function applyCoupon(CouponService $coupons, CartService $cart): void
+    {
+        $this->resetErrorBag('coupon');
+
+        try {
+            $applied = $coupons->apply($this->coupon, $cart->selectedSubtotal());
+        } catch (ValidationException $e) {
+            $this->appliedCoupon = null;
+            $this->setErrorBag($e->errors());
+
+            return;
+        }
+
+        $this->coupon = $applied['code'];
+        $this->appliedCoupon = $applied['code'];
+        $this->dispatch('toast', type: 'success', message: 'Coupon applied.');
+    }
+
+    public function clearCoupon(): void
+    {
+        $this->coupon = '';
+        $this->appliedCoupon = null;
+        $this->resetErrorBag('coupon');
     }
 
     public function updatedAddressChoice(string $value): void

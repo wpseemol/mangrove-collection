@@ -70,6 +70,10 @@ final class SettingRegistry
                 'free_shipping_threshold' => ['type' => 'float', 'public' => true, 'default' => null, 'rules' => ['min:0', 'max:10000000']],
                 'low_stock_threshold' => ['type' => 'integer', 'public' => false, 'default' => 5, 'rules' => ['min:0', 'max:100000']],
                 'order_notification_email' => ['type' => 'email', 'public' => false, 'default' => null],
+                // Single storefront promo code (validated only on the server at checkout).
+                'coupon_code' => ['type' => 'string', 'public' => false, 'default' => null, 'rules' => ['max:40']],
+                'coupon_type' => ['type' => 'string', 'public' => false, 'default' => 'percent', 'options' => ['percent', 'fixed']],
+                'coupon_value' => ['type' => 'float', 'public' => false, 'default' => null, 'rules' => ['min:0', 'max:10000000']],
             ],
 
             // Customer sign-in methods. Staff can always use email and password, so the dashboard never locks itself out.

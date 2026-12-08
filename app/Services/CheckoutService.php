@@ -44,6 +44,7 @@ class CheckoutService
             'transaction_id' => ['nullable', 'string', new TransactionId],
             'payment_sender_number' => ['nullable', 'string', 'size:3', 'regex:/^\d{3}$/'],
             'customer_note' => ['nullable', 'string', 'max:1000', new SafeText],
+            'coupon' => ['nullable', 'string', 'max:40', new SafeText],
 
             'address_id' => ['nullable', 'integer'],
             'address' => [$addressRequired, 'array'],
@@ -75,6 +76,7 @@ class CheckoutService
             'payment_account_id' => 'payment account',
             'transaction_id' => 'transaction ID',
             'payment_sender_number' => 'last 3 digits',
+            'coupon' => 'coupon',
             'address.name' => 'name',
             'address.email' => 'email',
             'address.phone' => 'phone number',
@@ -202,7 +204,7 @@ class CheckoutService
         $address = $this->shippingAddress($validated, $user);
 
         $order = $this->orders->place([
-            ...Arr::only($validated, ['items', 'shipping_method_id', 'payment_method', 'payment_account_id', 'transaction_id', 'payment_sender_number', 'customer_note']),
+            ...Arr::only($validated, ['items', 'shipping_method_id', 'payment_method', 'payment_account_id', 'transaction_id', 'payment_sender_number', 'customer_note', 'coupon']),
             'address' => $address,
         ], $user);
 
