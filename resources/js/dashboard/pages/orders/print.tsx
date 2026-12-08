@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
-import { FileText, Loader2, Printer, Truck, X } from 'lucide-react'
+import { ArrowLeft, FileText, Loader2, Printer, Truck, X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 
 import { Button } from '@/components/ui/button'
+import { useIsMobile } from '@/hooks/use-mobile'
 import { api, errorMessage } from '@/lib/api'
 import { formatDate, formatPrice } from '@/lib/format'
 import { ORDER_STATUS_LABEL, PAYMENT_METHOD_LABEL, PAYMENT_STATUS_LABEL, type PrintKind } from '@/lib/orders'
@@ -18,8 +19,15 @@ const amountToCollect = (order: Order) => (order.payment_status === 'paid' || or
 
 const addressLine = (address: Order['shipping_address']) => [address.full_address, address.landmark, address.zone, address.city, address.region].filter(Boolean).join(', ')
 
+/** Phones often block auto print; coarse pointers / narrow viewports need a tap. */
+function canAutoPrint(): boolean {
+  if (typeof window === 'undefined') return false
+  return !window.matchMedia('(max-width: 767px), (pointer: coarse)').matches
+}
+
 export function OrderPrintPage() {
   const [params, setParams] = useSearchParams()
+  const isMobile = useIsMobile()
   const kind: PrintKind = params.get('type') === 'delivery' ? 'delivery' : 'invoice'
   const ids = (params.get('ids') ?? '')
     .split(',')
@@ -47,49 +55,81 @@ export function OrderPrintPage() {
   const ready = Boolean(orders && !settings.isPending)
   useEffect(() => {
     document.title = `${kind === 'invoice' ? 'Invoices' : 'Delivery sheet'} – ${store.name}`
-    if (!ready || printed.current) return
+    if (!ready || printed.current || !canAutoPrint()) return
     printed.current = true
     // Give images (logo, product thumbnails) a moment to load before the print dialog opens.
     const timer = setTimeout(() => window.print(), 600)
     return () => clearTimeout(timer)
   }, [ready, kind, store.name])
 
+  const closeOrBack = () => {
+    if (window.history.length > 1) {
+      window.history.back()
+      return
+    }
+    window.close()
+  }
+
   return (
     <div className="min-h-svh bg-muted/40 text-black print:bg-white">
-      <style>{`@page { size: A4; margin: 12mm; } @media print { html, body { background: #fff !important; } }`}</style>
+      <style>{`
+        @page { size: A4; margin: 12mm; }
+        @media print {
+          html, body { background: #fff !important; }
+          .print-scroll { overflow: visible !important; }
+        }
+      `}</style>
 
-      <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b bg-background px-4 py-3 text-foreground print:hidden">
-        <p className="mr-auto text-sm">
-          <span className="font-semibold">{ids.length}</span> order{ids.length === 1 ? '' : 's'}
-        </p>
-        <div className="flex rounded-md border p-0.5">
-          {(['invoice', 'delivery'] as const).map((value) => (
-            <Button
-              key={value}
-              size="sm"
-              variant={kind === value ? 'secondary' : 'ghost'}
-              onClick={() => {
-                const next = new URLSearchParams(params)
-                next.set('type', value)
-                setParams(next, { replace: true })
-              }}
-            >
-              {value === 'invoice' ? <FileText /> : <Truck />}
-              {value === 'invoice' ? 'Invoices' : 'Delivery sheet'}
-            </Button>
-          ))}
+      <div className="sticky top-0 z-10 border-b bg-background text-foreground print:hidden">
+        <div className="flex flex-wrap items-center gap-2 px-3 py-3 sm:px-4">
+          <Button size="sm" variant="ghost" className="shrink-0" onClick={closeOrBack} aria-label="Back">
+            {isMobile ? <ArrowLeft /> : <X />}
+            <span className="hidden sm:inline">Close</span>
+          </Button>
+          <p className="mr-auto min-w-0 truncate text-sm">
+            <span className="font-semibold">{ids.length}</span> order{ids.length === 1 ? '' : 's'}
+          </p>
+          <div className="flex rounded-md border p-0.5">
+            {(['invoice', 'delivery'] as const).map((value) => (
+              <Button
+                key={value}
+                size="sm"
+                variant={kind === value ? 'secondary' : 'ghost'}
+                className="px-2 sm:px-3"
+                onClick={() => {
+                  const next = new URLSearchParams(params)
+                  next.set('type', value)
+                  setParams(next, { replace: true })
+                }}
+              >
+                {value === 'invoice' ? <FileText /> : <Truck />}
+                <span className="hidden sm:inline">{value === 'invoice' ? 'Invoice' : 'Delivery'}</span>
+              </Button>
+            ))}
+          </div>
+          <Button size="sm" className="hidden sm:inline-flex" onClick={() => window.print()} disabled={!ready}>
+            <Printer /> Print
+          </Button>
         </div>
-        <Button size="sm" onClick={() => window.print()} disabled={!ready}>
-          <Printer /> Print
-        </Button>
-        <Button size="sm" variant="ghost" onClick={() => window.close()}>
-          <X /> Close
-        </Button>
+        <div className="border-t px-3 py-2 sm:hidden">
+          <Button className="w-full" onClick={() => window.print()} disabled={!ready}>
+            <Printer />
+            {ready ? `Print ${kind === 'invoice' ? 'invoice' : 'delivery slip'}` : 'Preparing…'}
+          </Button>
+          <p className="mt-2 text-center text-[11px] text-muted-foreground">
+            On a phone, choose your printer or “Save as PDF” in the system share sheet.
+          </p>
+        </div>
       </div>
 
-      <div className="mx-auto max-w-[210mm] py-6 print:max-w-none print:py-0">
+      <div className="print-scroll mx-auto max-w-[210mm] overflow-x-auto px-3 py-4 sm:px-4 sm:py-6 print:max-w-none print:overflow-visible print:px-0 print:py-0">
         {!ids.length ? (
-          <Message>No orders selected. Select orders on the Orders page and choose a print option.</Message>
+          <Message>
+            No orders selected. Select orders on the Orders page and choose a print option.
+            <Button asChild variant="outline" size="sm" className="mt-4">
+              <Link to="/orders">Back to orders</Link>
+            </Button>
+          </Message>
         ) : error ? (
           <Message>{errorMessage(error)}</Message>
         ) : isPending || !orders ? (
@@ -107,22 +147,22 @@ export function OrderPrintPage() {
 }
 
 function Message({ children }: { children: React.ReactNode }) {
-  return <p className="rounded-lg bg-white p-10 text-center text-sm text-neutral-600 shadow-sm">{children}</p>
+  return <div className="rounded-lg bg-white p-8 text-center text-sm text-neutral-600 shadow-sm sm:p-10">{children}</div>
 }
 
 function StoreHeader({ store, title, subtitle }: { store: Store; title: string; subtitle?: string }) {
   return (
-    <header className="flex items-start justify-between gap-6 border-b-2 border-neutral-900 pb-4">
+    <header className="flex flex-col gap-4 border-b-2 border-neutral-900 pb-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6 print:flex-row print:items-start print:justify-between print:gap-6">
       <div className="flex items-start gap-3">
-        {store.logo && <img src={store.logo} alt="" className="h-14 w-auto max-w-40 object-contain" />}
-        <div className="text-xs leading-relaxed text-neutral-600">
-          <p className="text-lg font-bold text-neutral-900">{store.name}</p>
-          {store.address && <p className="max-w-72">{store.address}</p>}
-          <p>{[store.phone, store.email, store.website].filter(Boolean).join(' · ')}</p>
+        {store.logo && <img src={store.logo} alt="" className="h-12 w-auto max-w-32 object-contain sm:h-14 sm:max-w-40 print:h-14 print:max-w-40" />}
+        <div className="min-w-0 text-xs leading-relaxed text-neutral-600">
+          <p className="text-base font-bold text-neutral-900 sm:text-lg print:text-lg">{store.name}</p>
+          {store.address && <p className="max-w-72 wrap-break-word">{store.address}</p>}
+          <p className="wrap-break-word">{[store.phone, store.email, store.website].filter(Boolean).join(' · ')}</p>
         </div>
       </div>
-      <div className="text-right">
-        <p className="text-2xl font-bold tracking-wide text-neutral-900 uppercase">{title}</p>
+      <div className="sm:text-right print:text-right">
+        <p className="text-xl font-bold tracking-wide text-neutral-900 uppercase sm:text-2xl print:text-2xl">{title}</p>
         {subtitle && <p className="mt-1 text-xs text-neutral-600">{subtitle}</p>}
       </div>
     </header>
@@ -134,10 +174,10 @@ function Invoice({ order, store }: { order: Order; store: Store }) {
   const address = order.shipping_address
 
   return (
-    <article className="mb-6 break-after-page bg-white p-8 text-sm shadow-sm last:mb-0 print:mb-0 print:p-0 print:shadow-none">
+    <article className="mb-6 break-after-page bg-white p-4 text-sm shadow-sm last:mb-0 sm:p-8 print:mb-0 print:p-0 print:shadow-none">
       <StoreHeader store={store} title="Invoice" subtitle={`Printed ${formatDate(new Date().toISOString())}`} />
 
-      <section className="grid grid-cols-3 gap-6 py-5">
+      <section className="grid grid-cols-1 gap-4 py-5 sm:grid-cols-3 sm:gap-6 print:grid-cols-3 print:gap-6">
         <div>
           <p className="mb-1 text-[11px] font-semibold tracking-wider text-neutral-500 uppercase">Invoice to</p>
           <p className="font-semibold">{order.customer.name}</p>
@@ -148,9 +188,9 @@ function Invoice({ order, store }: { order: Order; store: Store }) {
           <p className="mb-1 text-[11px] font-semibold tracking-wider text-neutral-500 uppercase">Deliver to</p>
           <p className="font-semibold">{address.name}</p>
           <p>{address.phone}</p>
-          <p className="text-neutral-700">{addressLine(address)}</p>
+          <p className="text-neutral-700 wrap-break-word">{addressLine(address)}</p>
         </div>
-        <dl className="space-y-1 text-right">
+        <dl className="space-y-1 sm:text-right print:text-right">
           <div>
             <dt className="inline text-neutral-500">Order no: </dt>
             <dd className="inline font-mono font-semibold">{order.order_number}</dd>
@@ -172,33 +212,35 @@ function Invoice({ order, store }: { order: Order; store: Store }) {
         </dl>
       </section>
 
-      <table className="w-full border-collapse">
-        <thead>
-          <tr className="bg-neutral-100 text-left text-[11px] tracking-wider text-neutral-600 uppercase print:bg-neutral-100">
-            <th className="w-10 px-3 py-2">#</th>
-            <th className="px-3 py-2">Product</th>
-            <th className="px-3 py-2 text-right">Unit price</th>
-            <th className="px-3 py-2 text-right">Qty</th>
-            <th className="px-3 py-2 text-right">Amount</th>
-          </tr>
-        </thead>
-        <tbody>
-          {order.items?.map((item, index) => (
-            <tr key={item.id} className="border-b border-neutral-200">
-              <td className="px-3 py-2 text-neutral-500">{index + 1}</td>
-              <td className="px-3 py-2">
-                <p className="font-medium">{item.product_name}</p>
-                {item.variant_title && <p className="text-xs text-neutral-500">{item.variant_title}</p>}
-              </td>
-              <td className="px-3 py-2 text-right tabular-nums">{formatPrice(item.unit_price, order.currency)}</td>
-              <td className="px-3 py-2 text-right tabular-nums">{item.quantity}</td>
-              <td className="px-3 py-2 text-right font-medium tabular-nums">{formatPrice(item.line_total, order.currency)}</td>
+      <div className="overflow-x-auto print:overflow-visible">
+        <table className="w-full min-w-[28rem] border-collapse print:min-w-0">
+          <thead>
+            <tr className="bg-neutral-100 text-left text-[11px] tracking-wider text-neutral-600 uppercase print:bg-neutral-100">
+              <th className="w-10 px-2 py-2 sm:px-3 print:px-3">#</th>
+              <th className="px-2 py-2 sm:px-3 print:px-3">Product</th>
+              <th className="px-2 py-2 text-right sm:px-3 print:px-3">Unit price</th>
+              <th className="px-2 py-2 text-right sm:px-3 print:px-3">Qty</th>
+              <th className="px-2 py-2 text-right sm:px-3 print:px-3">Amount</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {order.items?.map((item, index) => (
+              <tr key={item.id} className="border-b border-neutral-200">
+                <td className="px-2 py-2 text-neutral-500 sm:px-3 print:px-3">{index + 1}</td>
+                <td className="px-2 py-2 sm:px-3 print:px-3">
+                  <p className="font-medium">{item.product_name}</p>
+                  {item.variant_title && <p className="text-xs text-neutral-500">{item.variant_title}</p>}
+                </td>
+                <td className="px-2 py-2 text-right whitespace-nowrap tabular-nums sm:px-3 print:px-3">{formatPrice(item.unit_price, order.currency)}</td>
+                <td className="px-2 py-2 text-right tabular-nums sm:px-3 print:px-3">{item.quantity}</td>
+                <td className="px-2 py-2 text-right font-medium whitespace-nowrap tabular-nums sm:px-3 print:px-3">{formatPrice(item.line_total, order.currency)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
 
-      <section className="mt-4 flex justify-between gap-8">
+      <section className="mt-4 flex flex-col justify-between gap-6 sm:flex-row sm:gap-8 print:flex-row print:gap-8">
         <div className="max-w-sm text-xs text-neutral-600">
           {order.customer_note && (
             <>
@@ -207,7 +249,7 @@ function Invoice({ order, store }: { order: Order; store: Store }) {
             </>
           )}
         </div>
-        <dl className="w-64 space-y-1.5 tabular-nums">
+        <dl className="w-full space-y-1.5 tabular-nums sm:w-64 print:w-64">
           <TotalRow label="Subtotal" value={formatPrice(order.subtotal, order.currency)} />
           <TotalRow label={`Delivery${order.shipping_method ? ` (${order.shipping_method})` : ''}`} value={order.shipping_cost > 0 ? formatPrice(order.shipping_cost, order.currency) : 'Free'} />
           {order.discount > 0 && <TotalRow label="Discount" value={`− ${formatPrice(order.discount, order.currency)}`} />}
@@ -222,9 +264,9 @@ function Invoice({ order, store }: { order: Order; store: Store }) {
         </dl>
       </section>
 
-      <footer className="mt-10 flex items-end justify-between border-t border-dashed border-neutral-300 pt-4 text-xs text-neutral-500">
+      <footer className="mt-10 flex flex-col items-stretch justify-between gap-6 border-t border-dashed border-neutral-300 pt-4 text-xs text-neutral-500 sm:flex-row sm:items-end print:flex-row print:items-end">
         <p>Thank you for shopping with {store.name}!</p>
-        <p className="w-44 border-t border-neutral-400 pt-1 text-center">Authorised signature</p>
+        <p className="w-full border-t border-neutral-400 pt-1 text-center sm:w-44 print:w-44">Authorised signature</p>
       </footer>
     </article>
   )
@@ -246,81 +288,83 @@ function DeliverySheet({ orders, store }: { orders: Order[]; store: Store }) {
 
   return (
     <>
-      <article className="mb-6 break-after-page bg-white p-8 text-xs shadow-sm print:mb-0 print:p-0 print:shadow-none">
+      <article className="mb-6 break-after-page bg-white p-4 text-xs shadow-sm sm:p-8 print:mb-0 print:p-0 print:shadow-none">
         <StoreHeader store={store} title="Delivery sheet" subtitle={`${formatDate(new Date().toISOString())} · ${orders.length} parcels`} />
 
-        <div className="grid grid-cols-3 gap-6 py-4 text-sm">
+        <div className="grid grid-cols-1 gap-3 py-4 text-sm sm:grid-cols-3 sm:gap-6 print:grid-cols-3 print:gap-6">
           <p>
-            Delivery person: <span className="inline-block w-40 border-b border-neutral-400" />
+            Delivery person: <span className="mt-1 inline-block w-full max-w-40 border-b border-neutral-400 sm:mt-0" />
           </p>
           <p>
-            Phone: <span className="inline-block w-32 border-b border-neutral-400" />
+            Phone: <span className="mt-1 inline-block w-full max-w-32 border-b border-neutral-400 sm:mt-0" />
           </p>
-          <p className="text-right">
+          <p className="sm:text-right print:text-right">
             Cash to collect: <span className="text-base font-bold tabular-nums">{formatPrice(totalToCollect, currency)}</span>
           </p>
         </div>
 
-        <table className="w-full border-collapse">
-          <thead>
-            <tr className="bg-neutral-100 text-left text-[10px] tracking-wider text-neutral-600 uppercase">
-              <th className="border border-neutral-300 px-2 py-1.5">#</th>
-              <th className="border border-neutral-300 px-2 py-1.5">Order</th>
-              <th className="border border-neutral-300 px-2 py-1.5">Customer &amp; address</th>
-              <th className="border border-neutral-300 px-2 py-1.5">Items</th>
-              <th className="border border-neutral-300 px-2 py-1.5 text-right">Collect</th>
-              <th className="w-24 border border-neutral-300 px-2 py-1.5">Signature</th>
-            </tr>
-          </thead>
-          <tbody>
-            {orders.map((order, index) => (
-              <tr key={order.id} className="break-inside-avoid align-top">
-                <td className="border border-neutral-300 px-2 py-2 text-neutral-500">{index + 1}</td>
-                <td className="border border-neutral-300 px-2 py-2">
-                  <p className="font-mono font-semibold">{order.order_number}</p>
-                  <p className="text-neutral-500">{PAYMENT_METHOD_LABEL[order.payment_method]}</p>
-                </td>
-                <td className="border border-neutral-300 px-2 py-2">
-                  <p className="font-semibold">
-                    {order.shipping_address.name} · {order.shipping_address.phone}
-                  </p>
-                  <p className="text-neutral-700">{addressLine(order.shipping_address)}</p>
-                </td>
-                <td className="border border-neutral-300 px-2 py-2">
-                  {order.items?.map((item) => (
-                    <p key={item.id}>
-                      {item.quantity} × {item.product_name}
-                      {item.variant_title ? ` (${item.variant_title})` : ''}
+        <div className="overflow-x-auto print:overflow-visible">
+          <table className="w-full min-w-[40rem] border-collapse print:min-w-0">
+            <thead>
+              <tr className="bg-neutral-100 text-left text-[10px] tracking-wider text-neutral-600 uppercase">
+                <th className="border border-neutral-300 px-2 py-1.5">#</th>
+                <th className="border border-neutral-300 px-2 py-1.5">Order</th>
+                <th className="border border-neutral-300 px-2 py-1.5">Customer &amp; address</th>
+                <th className="border border-neutral-300 px-2 py-1.5">Items</th>
+                <th className="border border-neutral-300 px-2 py-1.5 text-right">Collect</th>
+                <th className="w-24 border border-neutral-300 px-2 py-1.5">Signature</th>
+              </tr>
+            </thead>
+            <tbody>
+              {orders.map((order, index) => (
+                <tr key={order.id} className="break-inside-avoid align-top">
+                  <td className="border border-neutral-300 px-2 py-2 text-neutral-500">{index + 1}</td>
+                  <td className="border border-neutral-300 px-2 py-2">
+                    <p className="font-mono font-semibold">{order.order_number}</p>
+                    <p className="text-neutral-500">{PAYMENT_METHOD_LABEL[order.payment_method]}</p>
+                  </td>
+                  <td className="border border-neutral-300 px-2 py-2">
+                    <p className="font-semibold">
+                      {order.shipping_address.name} · {order.shipping_address.phone}
                     </p>
-                  ))}
-                </td>
-                <td className="border border-neutral-300 px-2 py-2 text-right font-semibold whitespace-nowrap tabular-nums">
-                  {amountToCollect(order) > 0 ? formatPrice(amountToCollect(order), order.currency) : 'Paid'}
+                    <p className="text-neutral-700">{addressLine(order.shipping_address)}</p>
+                  </td>
+                  <td className="border border-neutral-300 px-2 py-2">
+                    {order.items?.map((item) => (
+                      <p key={item.id}>
+                        {item.quantity} × {item.product_name}
+                        {item.variant_title ? ` (${item.variant_title})` : ''}
+                      </p>
+                    ))}
+                  </td>
+                  <td className="border border-neutral-300 px-2 py-2 text-right font-semibold whitespace-nowrap tabular-nums">
+                    {amountToCollect(order) > 0 ? formatPrice(amountToCollect(order), order.currency) : 'Paid'}
+                  </td>
+                  <td className="border border-neutral-300 px-2 py-2" />
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr className="bg-neutral-100 font-semibold">
+                <td colSpan={3} className="border border-neutral-300 px-2 py-2 text-right">
+                  Total ({totalItems} items)
                 </td>
                 <td className="border border-neutral-300 px-2 py-2" />
+                <td className="border border-neutral-300 px-2 py-2 text-right whitespace-nowrap tabular-nums">{formatPrice(totalToCollect, currency)}</td>
+                <td className="border border-neutral-300 px-2 py-2" />
               </tr>
-            ))}
-          </tbody>
-          <tfoot>
-            <tr className="bg-neutral-100 font-semibold">
-              <td colSpan={3} className="border border-neutral-300 px-2 py-2 text-right">
-                Total ({totalItems} items)
-              </td>
-              <td className="border border-neutral-300 px-2 py-2" />
-              <td className="border border-neutral-300 px-2 py-2 text-right whitespace-nowrap tabular-nums">{formatPrice(totalToCollect, currency)}</td>
-              <td className="border border-neutral-300 px-2 py-2" />
-            </tr>
-          </tfoot>
-        </table>
+            </tfoot>
+          </table>
+        </div>
 
-        <div className="mt-12 grid grid-cols-3 gap-10 text-center text-neutral-600">
+        <div className="mt-12 grid grid-cols-1 gap-8 text-center text-neutral-600 sm:grid-cols-3 sm:gap-10 print:grid-cols-3 print:gap-10">
           <p className="border-t border-neutral-400 pt-1">Handed over by</p>
           <p className="border-t border-neutral-400 pt-1">Received by (delivery person)</p>
           <p className="border-t border-neutral-400 pt-1">Cash returned &amp; checked by</p>
         </div>
       </article>
 
-      <section className="grid grid-cols-2 gap-0 bg-white shadow-sm print:shadow-none">
+      <section className="grid grid-cols-1 gap-0 bg-white shadow-sm sm:grid-cols-2 print:grid-cols-2 print:shadow-none">
         {orders.map((order) => (
           <DeliverySlip key={order.id} order={order} store={store} />
         ))}
@@ -329,23 +373,23 @@ function DeliverySheet({ orders, store }: { orders: Order[]; store: Store }) {
   )
 }
 
-/** Half-width labels to cut out and tape onto each parcel. */
+/** Labels to cut out and tape onto each parcel. One per row on phones; two-up when printing. */
 function DeliverySlip({ order, store }: { order: Order; store: Store }) {
   const due = amountToCollect(order)
   return (
     <div className="break-inside-avoid border border-dashed border-neutral-400 p-4 text-xs">
-      <div className="flex items-center justify-between border-b border-neutral-300 pb-2">
-        <p className="font-bold">{store.name}</p>
-        <p className="font-mono font-semibold">{order.order_number}</p>
+      <div className="flex items-center justify-between gap-2 border-b border-neutral-300 pb-2">
+        <p className="min-w-0 truncate font-bold">{store.name}</p>
+        <p className="shrink-0 font-mono font-semibold">{order.order_number}</p>
       </div>
       <div className="py-2">
         <p className="text-[10px] font-semibold tracking-wider text-neutral-500 uppercase">Deliver to</p>
         <p className="text-sm font-bold">{order.shipping_address.name}</p>
         <p className="text-sm font-semibold">{order.shipping_address.phone}</p>
-        <p className="text-neutral-700">{addressLine(order.shipping_address)}</p>
+        <p className="text-neutral-700 wrap-break-word">{addressLine(order.shipping_address)}</p>
       </div>
-      <p className="truncate text-neutral-600">{order.items?.map((item) => `${item.quantity}× ${item.product_name}`).join(', ')}</p>
-      <div className="mt-2 flex items-center justify-between border-t border-neutral-300 pt-2">
+      <p className="text-neutral-600 wrap-break-word">{order.items?.map((item) => `${item.quantity}× ${item.product_name}`).join(', ')}</p>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-neutral-300 pt-2">
         <p className="text-neutral-500">{store.phone ? `Sender: ${store.phone}` : formatDate(order.created_at)}</p>
         <p className={cn('rounded px-2 py-1 text-sm font-bold', due > 0 ? 'bg-neutral-900 text-white' : 'bg-neutral-100')}>
           {due > 0 ? `COLLECT ${formatPrice(due, order.currency)}` : 'PAID'}

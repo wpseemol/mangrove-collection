@@ -111,10 +111,21 @@ export function useDeleteOrders() {
 
 export type PrintKind = 'invoice' | 'delivery'
 
-/** Opens the printable invoices or delivery sheet in a new tab, which prints itself once loaded. */
+/** Opens printable invoices or a delivery sheet. Desktop uses a new tab; phones stay in the same tab (popups are unreliable). */
 export function openPrint(ids: number[], kind: PrintKind) {
   const params = new URLSearchParams({ type: kind, ids: ids.join(',') })
-  window.open(`${DASHBOARD_BASENAME}/orders/print?${params}`, '_blank', 'noopener')
+  const url = `${DASHBOARD_BASENAME}/orders/print?${params}`
+  const preferSameTab = window.matchMedia('(max-width: 767px), (pointer: coarse)').matches
+
+  if (preferSameTab) {
+    window.location.assign(url)
+    return
+  }
+
+  const tab = window.open(url, '_blank', 'noopener')
+  if (!tab) {
+    window.location.assign(url)
+  }
 }
 
 export type StaffOrderInput = {
